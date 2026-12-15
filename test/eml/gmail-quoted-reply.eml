@@ -1,0 +1,21 @@
+From: Alice Example <alice@example.com>
+To: Bob Example <bob@example.com>
+Subject: Re: Lunch on Friday
+Date: Tue, 08 Dec 2026 09:00:00 +0000
+Message-ID: <quoted-reply@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="q1"
+
+--q1
+Content-Type: text/plain; charset=utf-8
+
+Sounds good, see you then.
+
+On Mon, Dec 7, 2026 at 10:00 AM Bob Example <bob@example.com> wrote:
+> Line one of the quote.
+> Line two.
+--q1
+Content-Type: text/html; charset=utf-8
+
+<div dir="ltr">Sounds good, see you then.<br></div><br><div class="gmail_quote"><div dir="ltr" class="gmail_attr">On Mon, Dec 7, 2026 at 10:00 AM Bob Example &lt;<a href="mailto:bob@example.com">bob@example.com</a>&gt; wrote:<br></div><blockquote class="gmail_quote" style="margin:0px 0px 0px 0.8ex;border-left:1px solid rgb(204,204,204);padding-left:1ex"><div dir="ltr">Line one of the quote.<div>Line two.</div><div>Line three.</div><div>Line four.</div><div>Line five.</div><div>Line six.</div><div>Line seven.</div><div>Line eight.</div></div></blockquote></div>
+--q1--

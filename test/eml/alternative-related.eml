@@ -1,0 +1,28 @@
+From: Shop Example <shop@example.com>
+To: Test User <test@example.com>
+Subject: With a logo
+Date: Tue, 08 Dec 2026 09:00:00 +0000
+Message-ID: <alt-related@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="outer"
+
+--outer
+Content-Type: text/plain; charset=utf-8
+
+Plain version.
+--outer
+Content-Type: multipart/related; boundary="inner"; type="text/html"
+
+--inner
+Content-Type: text/html; charset=utf-8
+
+<p>HTML <b>version</b>.</p><img src="cid:logo@example.com" alt="Logo">
+--inner
+Content-Type: image/png
+Content-ID: <logo@example.com>
+Content-Disposition: inline
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==
+--inner--
+--outer--

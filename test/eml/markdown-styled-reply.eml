@@ -1,0 +1,20 @@
+From: Bob Example <bob@example.com>
+To: Alice Example <alice@example.com>
+Subject: Re: Weekly notes
+Date: Tue, 08 Dec 2026 11:00:00 +0000
+Message-ID: <styled-reply@example.com>
+In-Reply-To: <styled-parent@example.com>
+References: <styled-parent@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<h1>Weekly Notes</h1>
+<p>Hello <b>reader</b>, <i>please</i> run <code>make test</code> and <a href="https://example.com/story?a=1#x">Continue reading</a>.</p>
+<ul><li>First item</li><li>Second item</li></ul>
+<pre><code>line one
+line two</code></pre>
+<p><a href="http://example.com/columnist"><img src="cid:9E70-AAAA" title="Pat Columnist"></a></p>
+<p><a href="http://example.com/columnist" title="More Articles">Pat Columnist</a></p>
+<p><img src="https://example.com/logo.png" alt="Logo"> <img src="cid:pixel"></p>
+<p><a href="javascript:alert(1)">Bad link</a> <a href="mailto:carol@example.com">Write to Carol</a> <a href="https://example.com/bare">https://example.com/bare</a></p>
+<blockquote><p>Quoted line.</p></blockquote>
