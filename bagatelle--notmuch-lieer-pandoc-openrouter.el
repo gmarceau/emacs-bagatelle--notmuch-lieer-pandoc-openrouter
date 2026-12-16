@@ -39,6 +39,9 @@
 ;;   that archive, trash or spam take out of it.
 ;; - The hello screen, the tags and the colors look like Gmail's, and
 ;;   C-c m m opens notmuch.
+;; - Notmuch's buffers read one click larger and center their text
+;;   with olivetti, and search results truncate long lines instead of
+;;   wrapping them.
 ;; - Mail goes out through lieer once you set
 ;;   `gm/bagatelle-notmuch-lieer-directory'.
 ;;
@@ -236,19 +239,27 @@ faces with a background color keep the specs of notmuch."
   (with-eval-after-load 'notmuch
     (gm/bagatelle-notmuch--face-defaults)))
 
-;;; Centering with olivetti
+;;; Text size and centering
 
 (defcustom gm/bagatelle-notmuch-use-olivetti t
-  "Non-nil: center messages and the composer with `olivetti-mode'.
-Only when olivetti is installed."
+  "Non-nil: center notmuch's buffers and the composer with `olivetti-mode'.
+The hello screen, the search and tree lists, the threads, and every
+message buffer.  Only when olivetti is installed."
   :type 'boolean)
 
 (defcustom gm/bagatelle-notmuch-olivetti-body-width 140
-  "Width, in columns, of the centered text of messages and the composer.
+  "Width, in columns, of the centered text of notmuch's buffers and the composer.
 It is `olivetti-body-width' in those buffers only.  nil keeps the value
 of `olivetti-body-width' you have elsewhere."
   :type '(choice (const :tag "The value of olivetti-body-width" nil)
                  natnum))
+
+(defcustom gm/bagatelle-notmuch-text-scale 1
+  "How much larger the text of notmuch's buffers reads, in clicks.
+One click is one step of `text-scale-adjust', 1.2 times the size.  The
+default, 1, shows mail one click larger than the rest of Emacs.  nil
+leaves the size alone."
+  :type '(choice (const :tag "The size you have elsewhere" nil) number))
 
 (declare-function olivetti-mode "olivetti")
 (defvar olivetti-body-width)
@@ -265,6 +276,12 @@ wide."
       (setq-local olivetti-body-width
                   gm/bagatelle-notmuch-olivetti-body-width))
     (olivetti-mode 1)))
+
+(defun gm/bagatelle-notmuch--text-scale ()
+  "Set this buffer's text `gm/bagatelle-notmuch-text-scale' clicks larger.
+One click is one step of `text-scale-adjust'; nil makes no change."
+  (when gm/bagatelle-notmuch-text-scale
+    (text-scale-set gm/bagatelle-notmuch-text-scale)))
 
 ;;; Keys
 
@@ -300,6 +317,41 @@ by bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el, not here."
   (gm/bagatelle-notmuch--olivetti))
 
 (add-hook 'notmuch-show-mode-hook #'gm/bagatelle-notmuch--show-setup)
+
+;;; The lists and the hello screen
+
+(defun gm/bagatelle-notmuch--search-setup ()
+  "Center this notmuch-search buffer, and truncate its lines.
+A search lists one thread per line.  A line longer than the window
+scrolls sideways; wrapping it would scatter the columns of the list.
+The centering is `gm/bagatelle-notmuch--olivetti'."
+  (gm/bagatelle-notmuch--olivetti)
+  (setq-local truncate-lines t))
+
+;; The hello screen and the two kinds of search results do not get
+;; olivetti from `notmuch-show-mode-hook' above or `message-mode-hook'
+;; below.  The composer wraps its lines instead, on purpose (see
+;; `gm/bagatelle-notmuch--compose-setup').
+(add-hook 'notmuch-hello-mode-hook #'gm/bagatelle-notmuch--olivetti)
+(add-hook 'notmuch-search-mode-hook #'gm/bagatelle-notmuch--search-setup)
+(add-hook 'notmuch-tree-mode-hook #'gm/bagatelle-notmuch--olivetti)
+
+;; A click on a result line only moves point, as in any other buffer;
+;; RET opens the thread or message.  notmuch binds mouse-1 to open it.
+(defvar notmuch-search-mode-map)
+(defvar notmuch-tree-mode-map)
+
+(with-eval-after-load 'notmuch
+  (keymap-unset notmuch-search-mode-map "<mouse-1>" t))
+
+(with-eval-after-load 'notmuch-tree
+  (keymap-unset notmuch-tree-mode-map "<mouse-1>" t))
+
+;; Every notmuch buffer reads one click larger than the rest of Emacs.
+(add-hook 'notmuch-hello-mode-hook #'gm/bagatelle-notmuch--text-scale)
+(add-hook 'notmuch-search-mode-hook #'gm/bagatelle-notmuch--text-scale)
+(add-hook 'notmuch-tree-mode-hook #'gm/bagatelle-notmuch--text-scale)
+(add-hook 'notmuch-show-mode-hook #'gm/bagatelle-notmuch--text-scale)
 
 ;;; Sending mail
 

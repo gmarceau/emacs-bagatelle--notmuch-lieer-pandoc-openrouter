@@ -88,9 +88,17 @@ These touch notmuch.el only.
   grey. On a dark background nothing is bold: an unread thread has a
   background one shade lighter, and each message header in a thread is a
   soft bar. A starred thread keeps the normal colors; the star marks it.
-- **Centered text.** Threads and the composer turn on
+- **Centered text.** Notmuch's buffers (the hello screen, the search
+  and tree lists, the threads) and the composer turn on
   [olivetti](https://github.com/rnkn/olivetti) when it is installed, in
-  a column 140 wide.
+  a column 140 wide. A search truncates its lines instead of wrapping
+  them, so a long subject scrolls sideways and the columns stay lined
+  up. The hello screen, the lists and the threads read one
+  `text-scale-adjust` click larger than elsewhere (on the author's
+  18-point font, about 22 points).
+- **Clicking a result only moves point.** Notmuch opens a thread or
+  message on a mouse click in the search and tree lists. Here a click
+  places point as it does in any buffer, and `RET` opens the result.
 - **A fixture extractor.** When an HTML message renders badly, one
   command writes a copy of it with all content replaced by filler of the
   same shape, for a bug report or a test. See "Fixture extractor" below.
@@ -174,8 +182,9 @@ loads (in your Customize file, or with use-package `:init`).
 |---|---|---|
 | `gm/bagatelle-notmuch-lieer-directory` | `nil` (sending not set up) | Your lieer directory; setting it sends mail through `gmi` |
 | `gm/bagatelle-notmuch-notmuch-lisp-directory` | Homebrew's path | Where notmuch.el is |
-| `gm/bagatelle-notmuch-use-olivetti` | `t` | Center threads and the composer with olivetti |
+| `gm/bagatelle-notmuch-use-olivetti` | `t` | Center notmuch's buffers and the composer with olivetti |
 | `gm/bagatelle-notmuch-olivetti-body-width` | `140` | Width of that column; `nil` keeps your `olivetti-body-width` |
+| `gm/bagatelle-notmuch-text-scale` | `1` | The hello screen, the lists and the threads read one text-scale click larger; `nil` keeps your size |
 | `gm/bagatelle-notmuch-gmail-ux-trash-tags` | `("+trash" "-inbox")` | What `d` does to a thread |
 | `gm/bagatelle-notmuch-by-sender-suffix` | `" (by sender)"` | End of the name of a saved search grouped by sender |
 | `gm/bagatelle-notmuch-pandoc-link-prefixes` | http, https, mailto | The only links that open |
@@ -295,7 +304,7 @@ in five Lisp files and a Lua filter:
 
 | File | What it does |
 |---|---|
-| `bagatelle--notmuch-lieer-pandoc-openrouter.el` | The main file. Loads the three parts below, finds notmuch.el and checks its version, gives the defaults, `C-c m m`, `SPC` that never archives, sending, send and archive, the composer without hard wrap, olivetti. |
+| `bagatelle--notmuch-lieer-pandoc-openrouter.el` | The main file. Loads the three parts below, finds notmuch.el and checks its version, gives the defaults, `C-c m m`, `SPC` that never archives, sending, send and archive, the composer without hard wrap, olivetti and a larger text in every notmuch buffer. |
 | `bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el` | HTML mail as Markdown, with `bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.lua`: the pandoc conversion, the styling, safe links, part buttons only for attachments. |
 | `bagatelle--notmuch-lieer-pandoc-openrouter-by-sender.el` | Searches grouped by sender: the ` (by sender)` saved searches and the `S` key. |
 | `bagatelle--notmuch-lieer-pandoc-openrouter-gmail-ux.el` | Gmail-like threads: `d` trashes, opening a thread marks it read and opens unread and newest, tags in a thread cover the thread, lists drop what leaves them. |

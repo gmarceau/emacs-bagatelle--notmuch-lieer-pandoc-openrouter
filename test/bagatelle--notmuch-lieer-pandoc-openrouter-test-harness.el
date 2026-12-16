@@ -250,6 +250,18 @@ removed afterwards."
              (gm/bagatelle-notmuch-test-write-config config maildir)
              (gm/bagatelle-notmuch-test-notmuch "new" "--no-hooks" "--quiet")
              ,@body)
+         ;; A test can return while a notmuch command still runs.  Let
+         ;; those processes finish before the buffers go: killing a
+         ;; buffer with a live process asks "has a running process;
+         ;; kill it?", a question batch Emacs cannot answer, and
+         ;; killing the process makes its sentinel delete the buffer.
+         (while (cl-some (lambda (process)
+                           (and (process-live-p process)
+                                (buffer-live-p (process-buffer process))
+                                (not (memq (process-buffer process)
+                                           previous-buffers))))
+                         (process-list))
+           (accept-process-output nil 0.1))
          (dolist (buffer (buffer-list))
            (unless (memq buffer previous-buffers)
              (with-current-buffer buffer (set-buffer-modified-p nil))
