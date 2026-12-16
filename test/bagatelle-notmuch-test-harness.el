@@ -23,6 +23,22 @@
   (expand-file-name "../" gm/bagatelle-notmuch-test-directory)
   "The root of the repository, where bagatelle-notmuch*.el live.")
 
+;; The main file requires its two parts by feature name.
+(add-to-list 'load-path (directory-file-name gm/bagatelle-notmuch-test-emacs-directory))
+
+(defconst gm/bagatelle-notmuch-test-notmuch-lisp-directory
+  (let ((lib (locate-library "notmuch"))
+        (homebrew "/opt/homebrew/share/emacs/site-lisp/notmuch"))
+    (cond (lib (file-name-directory lib))
+          ((file-directory-p homebrew) homebrew)))
+  "Directory of notmuch.el, or nil if it is not installed.
+Tests that need notmuch skip without it.  The tests of
+bagatelle-notmuch-pandoc.el and bagatelle-notmuch-by-sender.el use it,
+since they do not load the main file, which finds notmuch.el otherwise.")
+
+(when gm/bagatelle-notmuch-test-notmuch-lisp-directory
+  (add-to-list 'load-path gm/bagatelle-notmuch-test-notmuch-lisp-directory))
+
 (defconst gm/bagatelle-notmuch-test-forbidden-roots '("/opt/mail/")
   "The harness refuses a notmuch database under any of these directories.")
 
@@ -54,6 +70,26 @@ Look in `package-user-dir' (emacs -Q does not activate packages)."
 (require 'package)
 (let ((olivetti (gm/bagatelle-notmuch-test-package-directory "olivetti")))
   (when olivetti (push olivetti load-path)))
+
+(defun gm/bagatelle-notmuch-test-require-alone (feature form)
+  "Require FEATURE in a fresh `emacs -Q --batch'; return the value of FORM.
+Only the repository is on `load-path': not notmuch, not markdown-mode.
+Signal a test failure if Emacs exits with an error or writes a warning."
+  (with-temp-buffer
+    (let ((status
+           (call-process
+            (expand-file-name invocation-name invocation-directory)
+            nil t nil "-Q" "--batch"
+            "-L" (directory-file-name gm/bagatelle-notmuch-test-emacs-directory)
+            "--eval" (format "(require '%s)" feature)
+            "--eval" (format "(prin1 (list 'result %s))"
+                             (prin1-to-string form)))))
+      (should (eq status 0))
+      (should-not (string-match-p "[Ww]arning\\|[Ee]rror" (buffer-string)))
+      (goto-char (point-min))
+      (search-forward "(result ")
+      (goto-char (match-beginning 0))
+      (cadr (read (current-buffer))))))
 
 ;;;; No network
 

@@ -36,8 +36,9 @@
 ;; inside them.  Inspect the file before committing it.
 ;;
 ;; `gm/bagatelle-notmuch-scrub-render-file' shows an HTML file the way
-;; the mail reader would (with the converter of bagatelle-notmuch.el),
-;; so you can check that the scrubbed copy still shows the defect.
+;; the mail reader would (with the converter of
+;; bagatelle-notmuch-pandoc.el), so you can check that the scrubbed copy
+;; still shows the defect.
 ;; Known limit: libxml repairs broken markup while parsing, so a defect
 ;; caused by malformed HTML may not survive.
 ;;
@@ -48,7 +49,7 @@
 (require 'cl-lib)
 (require 'dom)
 
-(declare-function gm/bagatelle-notmuch-html-to-markdown "bagatelle-notmuch")
+(declare-function gm/bagatelle-notmuch-pandoc-html-to-markdown "bagatelle-notmuch-pandoc")
 
 (defgroup gm/bagatelle-notmuch-scrub nil
   "Turning badly rendered HTML mail into content-free test fixtures."
@@ -257,17 +258,18 @@ Run it in a notmuch-show buffer, on the message that renders badly."
 ;;;###autoload
 (defun gm/bagatelle-notmuch-scrub-render-file (file)
   "Show the HTML FILE the way the mail reader renders HTML mail.
-It uses the same converter as a message, `gm/bagatelle-notmuch-html-to-markdown'
-in bagatelle-notmuch.el.  Use it to check that a scrubbed copy still shows the
-defect."
+It uses the same converter as a message,
+`gm/bagatelle-notmuch-pandoc-html-to-markdown' in
+bagatelle-notmuch-pandoc.el.  Use it to check that a scrubbed copy
+still shows the defect."
   (interactive "fHTML file to render: ")
-  (unless (fboundp 'gm/bagatelle-notmuch-html-to-markdown)
-    (user-error "No HTML converter: `gm/bagatelle-notmuch-html-to-markdown' \
-is not defined (is bagatelle-notmuch.el loaded?)"))
+  (unless (fboundp 'gm/bagatelle-notmuch-pandoc-html-to-markdown)
+    (user-error "No HTML converter: `gm/bagatelle-notmuch-pandoc-html-to-markdown' \
+is not defined (is bagatelle-notmuch-pandoc.el loaded?)"))
   (let* ((html (with-temp-buffer
                  (insert-file-contents file)
                  (buffer-string)))
-         (text (gm/bagatelle-notmuch-html-to-markdown html))
+         (text (gm/bagatelle-notmuch-pandoc-html-to-markdown html))
          (buffer (get-buffer-create
                   (format "*rendered %s*" (file-name-nondirectory file)))))
     (with-current-buffer buffer

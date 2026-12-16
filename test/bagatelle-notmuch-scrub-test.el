@@ -176,7 +176,7 @@
   (let ((file (make-temp-file "mail-scrub-test-" nil ".html" "<p>Xx</p>"))
         (seen nil))
     (unwind-protect
-        (cl-letf (((symbol-function 'gm/bagatelle-notmuch-html-to-markdown)
+        (cl-letf (((symbol-function 'gm/bagatelle-notmuch-pandoc-html-to-markdown)
                    (lambda (html) (setq seen html) "Rendered xx\n")))
           (with-current-buffer (gm/bagatelle-notmuch-scrub-render-file file)
             (should (equal seen "<p>Xx</p>"))
@@ -188,14 +188,14 @@
 (ert-deftest gm/bagatelle-notmuch-scrub-render-file-errors ()
   "Without bagatelle-notmuch.el's converter, a clear user error."
   (let ((file (make-temp-file "mail-scrub-test-" nil ".html" "<p>x</p>"))
-        (converter (symbol-function 'gm/bagatelle-notmuch-html-to-markdown)))
-    (fmakunbound 'gm/bagatelle-notmuch-html-to-markdown)
+        (converter (symbol-function 'gm/bagatelle-notmuch-pandoc-html-to-markdown)))
+    (fmakunbound 'gm/bagatelle-notmuch-pandoc-html-to-markdown)
     (unwind-protect
         (should (string-search
-                 "gm/bagatelle-notmuch-html-to-markdown"
+                 "gm/bagatelle-notmuch-pandoc-html-to-markdown"
                  (cadr (should-error (gm/bagatelle-notmuch-scrub-render-file file)
                                      :type 'user-error))))
-      (fset 'gm/bagatelle-notmuch-html-to-markdown converter)
+      (fset 'gm/bagatelle-notmuch-pandoc-html-to-markdown converter)
       (delete-file file))))
 
 (ert-deftest gm/bagatelle-notmuch-scrub-render-file-real-converter ()

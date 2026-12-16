@@ -19,7 +19,7 @@ re-implement them. The part after `--` names the tools it touches.
   plain-text citations.
 - **No images, safe links.** The reader never shows or fetches images. An
   image shows as its alt text. Only `http`, `https` and `mailto` links
-  open (`gm/bagatelle-notmuch-link-prefixes`). `RET` on a link follows it
+  open (`gm/bagatelle-notmuch-pandoc-link-prefixes`). `RET` on a link follows it
   instead of folding the message.
 - **Part buttons only for attachments.** No `[ text/html ]` or
   `[ multipart/alternative ]` lines; PDFs, images and other attachments
@@ -48,6 +48,34 @@ re-implement them. The part after `--` names the tools it touches.
 
 Loading the package sets all of this up (hooks, advice, keys). It does not
 load notmuch: notmuch loads the first time you run a notmuch command.
+
+## Files
+
+The package is one package, `bagatelle-notmuch`, in four files:
+
+| File | What it does |
+|---|---|
+| `bagatelle-notmuch.el` | The main file. Loads the two parts below, finds notmuch.el and checks its version, `SPC` that never archives, send and archive, the composer without hard wrap, olivetti. |
+| `bagatelle-notmuch-pandoc.el` | HTML mail as Markdown, with `bagatelle-notmuch-pandoc.lua`: the pandoc conversion, the styling, safe links, part buttons only for attachments. |
+| `bagatelle-notmuch-by-sender.el` | Searches grouped by sender: the ` (by sender)` saved searches and the `S` key. |
+| `bagatelle-notmuch-scrub.el` | The fixture extractor, for bugs in the pandoc part. Loads the first time you run one of its commands. |
+
+The two parts also work alone, without the main file and without each
+other. Install the package as below, then require only the part you want
+instead of `bagatelle-notmuch`:
+
+```elisp
+(use-package bagatelle-notmuch
+  :vc (:url "https://github.com/gmarceau/emacs-bagatelle--notmuch-lieer-pandoc-openrouter"
+       :rev :newest)
+  :defer t)
+(require 'bagatelle-notmuch-by-sender)   ; or bagatelle-notmuch-pandoc
+```
+
+A part alone does not put notmuch.el on your `load-path`: do that
+yourself if notmuch.el is not already there. Each file's options are in
+its own Customize group (`gm/bagatelle-notmuch-pandoc`,
+`gm/bagatelle-notmuch-by-sender`), which the main group also lists.
 
 ## What it needs
 
@@ -83,9 +111,9 @@ is somewhere else.
 
 | Where | Key | Command |
 |---|---|---|
-| search buffer | `S` | `gm/bagatelle-notmuch-search-toggle-sort-by-sender` |
+| search buffer | `S` | `gm/bagatelle-notmuch-by-sender-toggle` |
 | thread | `SPC` | `notmuch-show-advance` (never archives) |
-| link in a thread | `RET`, `mouse-2` | `gm/bagatelle-notmuch-follow-link` |
+| link in a thread | `RET`, `mouse-2` | `gm/bagatelle-notmuch-pandoc-follow-link` |
 | composer | `C-c C-c` | `gm/bagatelle-notmuch-send-and-archive` |
 | composer | `C-c C-S-c` | `notmuch-mua-send-and-exit` (send only; GUI Emacs only) |
 | notmuch-show buffer | – | `M-x gm/bagatelle-notmuch-scrub-message` |
@@ -100,7 +128,7 @@ All the other keys are notmuch's own.
 | `gm/bagatelle-notmuch-notmuch-lisp-directory` | Homebrew's path | Where notmuch.el is |
 | `gm/bagatelle-notmuch-use-olivetti` | `t` | Center threads and the composer with olivetti |
 | `gm/bagatelle-notmuch-by-sender-suffix` | `" (by sender)"` | End of the name of a saved search grouped by sender |
-| `gm/bagatelle-notmuch-link-prefixes` | http, https, mailto | The only links that open |
+| `gm/bagatelle-notmuch-pandoc-link-prefixes` | http, https, mailto | The only links that open |
 | `gm/bagatelle-notmuch-scrub-directory` | `nil` (current directory) | Where the scrub commands offer to write |
 
 ## Left to your own config
@@ -195,7 +223,11 @@ content (`bagatelle-notmuch-scrub.el`):
 The tests use only synthetic mail, in a temporary Maildir with its own
 notmuch config; they never touch your mail or the network. They need
 notmuch, pandoc and markdown-mode (found in `package-user-dir`); tests
-that need notmuch or pandoc are skipped without them. From the repo root:
+that need notmuch or pandoc are skipped without them. The tests of the
+two parts (`test/bagatelle-notmuch-pandoc-test.el`,
+`test/bagatelle-notmuch-by-sender-test.el`) load only their own file, and
+each checks that its file loads alone in `emacs -Q --batch`. From the repo
+root:
 
 ```sh
 for t in test/bagatelle-notmuch-*test.el; do

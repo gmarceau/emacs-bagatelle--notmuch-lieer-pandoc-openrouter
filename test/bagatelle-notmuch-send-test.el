@@ -271,12 +271,12 @@ that went to the web browser.  A file DIR/secret holds
                     (lambda (&rest _) (error "A file was opened"))))
            (gm/bagatelle-notmuch-test-no-network :keep-browse-url
              (with-temp-buffer
-               (insert (gm/bagatelle-notmuch-fontify-markdown
+               (insert (gm/bagatelle-notmuch-pandoc-fontify-markdown
                         (format gm/bagatelle-notmuch-send-test-links ,secret)))
                ,@body)))))))
 
 (defun gm/bagatelle-notmuch-send-test-follow (text)
-  "Call `gm/bagatelle-notmuch-follow-link' on the link TEXT in the current buffer.
+  "Call `gm/bagatelle-notmuch-pandoc-follow-link' on the link TEXT here.
 Return the compose buffer it opened, or nil."
   (gm/bagatelle-notmuch-send-test-new-compose-buffer
    (lambda ()
@@ -284,7 +284,7 @@ Return the compose buffer it opened, or nil."
        (goto-char (point-min))
        (search-forward (concat "[" text "]"))
        (goto-char (1+ (match-beginning 0)))
-       (gm/bagatelle-notmuch-follow-link)))))
+       (gm/bagatelle-notmuch-pandoc-follow-link)))))
 
 (ert-deftest gm/bagatelle-notmuch-send-mailto-opens-the-composer ()
   "A mailto link opens a notmuch compose buffer through `browse-url';

@@ -36,6 +36,7 @@ which FORM can read."   (with-temp-buffer
                          (advice-add f :before
                                      (lambda (&rest args)
                                        (push args started-processes)))))
+            "-L" (directory-file-name gm/bagatelle-notmuch-test-emacs-directory)
             "-l" (expand-file-name "bagatelle-notmuch" gm/bagatelle-notmuch-test-emacs-directory)
             "--eval" (format "(prin1 (list 'result %s))"
                              (prin1-to-string form)))))
