@@ -11,8 +11,8 @@
 (require 'cl-lib)
 (eval-and-compile
   (load (expand-file-name "bagatelle--notmuch-lieer-pandoc-openrouter-test-harness"
-                          (file-name-directory (or load-file-name
-                                                   byte-compile-current-file
+                          (file-name-directory (or (bound-and-true-p byte-compile-current-file)
+                                                   load-file-name
                                                    buffer-file-name))))
   ;; Only this part, not the main file: it must work alone.
   (require 'bagatelle--notmuch-lieer-pandoc-openrouter-pandoc)

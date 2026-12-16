@@ -16,8 +16,8 @@
 
 (eval-and-compile
   (load (expand-file-name "bagatelle--notmuch-lieer-pandoc-openrouter-test-harness"
-                          (file-name-directory (or load-file-name
-                                                   byte-compile-current-file
+                          (file-name-directory (or (bound-and-true-p byte-compile-current-file)
+                                                   load-file-name
                                                    buffer-file-name))))
   (load (expand-file-name "bagatelle--notmuch-lieer-pandoc-openrouter" gm/bagatelle-notmuch-test-emacs-directory) nil t))
 
