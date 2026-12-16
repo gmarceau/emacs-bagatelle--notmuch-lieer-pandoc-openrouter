@@ -1,0 +1,11 @@
+From: Shop Example <shop@example.com>
+To: Test User <test@example.com>
+Subject: =?windows-1252?Q?Caf=E9_news?=
+Date: Tue, 08 Dec 2026 09:00:00 +0000
+Message-ID: <cp1252@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=windows-1252
+Content-Transfer-Encoding: quoted-printable
+
+<html><body><h1>Caf=E9 menu</h1><p>Espresso =80 2 =96 =93fresh=94 daily. =
+<a href=3D"https://example.com/menu">Full menu</a></p></body></html>
