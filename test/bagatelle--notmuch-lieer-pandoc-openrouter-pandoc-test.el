@@ -1,8 +1,8 @@
-;;; bagatelle-notmuch-pandoc-test.el --- Tests for bagatelle-notmuch-pandoc.el, HTML mail as Markdown  -*- lexical-binding: t -*-
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-pandoc-test.el --- Tests for bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el, HTML mail as Markdown  -*- lexical-binding: t -*-
 
-;; Run: emacs -Q --batch -l test/bagatelle-notmuch-pandoc-test.el -f ert-run-tests-batch-and-exit
-;; Loads bagatelle-notmuch-pandoc.el alone, not the main file.
-;; Only synthetic messages, in a temporary Maildir (see bagatelle-notmuch-test-harness.el).
+;; Run: emacs -Q --batch -l test/bagatelle--notmuch-lieer-pandoc-openrouter-pandoc-test.el -f ert-run-tests-batch-and-exit
+;; Loads bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el alone, not the main file.
+;; Only synthetic messages, in a temporary Maildir (see bagatelle--notmuch-lieer-pandoc-openrouter-test-harness.el).
 ;; Tests that run pandoc are skipped when pandoc isn't installed.
 
 ;;; Code:
@@ -10,12 +10,12 @@
 (require 'ert)
 (require 'cl-lib)
 (eval-and-compile
-  (load (expand-file-name "bagatelle-notmuch-test-harness"
+  (load (expand-file-name "bagatelle--notmuch-lieer-pandoc-openrouter-test-harness"
                           (file-name-directory (or load-file-name
                                                    byte-compile-current-file
                                                    buffer-file-name))))
   ;; Only this part, not the main file: it must work alone.
-  (require 'bagatelle-notmuch-pandoc)
+  (require 'bagatelle--notmuch-lieer-pandoc-openrouter-pandoc)
   (gm/bagatelle-notmuch-test-use-markdown-mode))
 
 (declare-function notmuch-show "notmuch-show")
@@ -90,8 +90,8 @@ For `gm/bagatelle-notmuch-test-with-notmuch'."
 ;;;; Sentinel
 
 (ert-deftest gm/bagatelle-notmuch-pandoc-stock-html-handler-exists ()
-  "notmuch still has the text/html handler that bagatelle-notmuch-pandoc.el relies on.
-If this fails, notmuch.el changed how it shows HTML: bagatelle-notmuch-pandoc.el's
+  "notmuch still has the text/html handler that bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el relies on.
+If this fails, notmuch.el changed how it shows HTML: bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el's
 `mm-text-html-renderer' route must be re-checked."
   (skip-unless gm/bagatelle-notmuch-test-notmuch-lisp-directory)
   (require 'notmuch)
@@ -104,13 +104,13 @@ If this fails, notmuch.el changed how it shows HTML: bagatelle-notmuch-pandoc.el
 ;;;; Loading
 
 (ert-deftest gm/bagatelle-notmuch-pandoc-loads-alone ()
-  "bagatelle-notmuch-pandoc.el loads alone in emacs -Q.
+  "bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el loads alone in emacs -Q.
 It sets up its hook and loads neither notmuch, markdown-mode, mm, nor
 the other files of the package."
   (should (equal (gm/bagatelle-notmuch-test-require-alone
-                  'bagatelle-notmuch-pandoc
-                  '(list (featurep 'bagatelle-notmuch)
-                         (featurep 'bagatelle-notmuch-by-sender)
+                  'bagatelle--notmuch-lieer-pandoc-openrouter-pandoc
+                  '(list (featurep 'bagatelle--notmuch-lieer-pandoc-openrouter)
+                         (featurep 'bagatelle--notmuch-lieer-pandoc-openrouter-by-sender)
                          (featurep 'notmuch)
                          (featurep 'markdown-mode)
                          (featurep 'mm-decode)
@@ -288,8 +288,9 @@ pandoc's message, not a guess."
 
 ;;;; Always the HTML, no alternative buttons, quote folding
 
-;; notmuch-multipart/alternative-discouraged is the user's Customize
-;; value (see README.md); the tests let-bind it.
+;; The main file gives notmuch-multipart/alternative-discouraged the
+;; default ("text/plain"); this part alone does not, so the tests
+;; let-bind it.
 
 (defun gm/bagatelle-notmuch-pandoc-test-stub-markdown (html)
   "Stand-in converter: mark HTML as converted."
@@ -605,4 +606,4 @@ and doesn't toggle the message; a bare URL keeps notmuch's button."
         (search-forward "> Line four.")
         (should (invisible-p (match-beginning 0)))))))
 
-;;; bagatelle-notmuch-pandoc-test.el ends here
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-pandoc-test.el ends here

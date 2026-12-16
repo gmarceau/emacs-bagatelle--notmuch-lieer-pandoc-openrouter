@@ -1,4 +1,4 @@
-;;; bagatelle-notmuch-pandoc.el --- HTML mail in notmuch as Markdown, by pandoc  -*- lexical-binding: t -*-
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el --- HTML mail in notmuch as Markdown, by pandoc  -*- lexical-binding: t -*-
 
 ;; Copyright (C) 2026 Guillaume Marceau
 
@@ -22,15 +22,23 @@
 
 ;;; Commentary:
 
-;; Part of the bagatelle-notmuch package.  It works alone too:
-;; (require 'bagatelle-notmuch-pandoc) needs only notmuch.el, pandoc and
-;; markdown-mode, not the rest of the package.
+;; Part of the bagatelle--notmuch-lieer-pandoc-openrouter package.  It
+;; works alone too:
+;; (require 'bagatelle--notmuch-lieer-pandoc-openrouter-pandoc)
+;; needs only notmuch.el, pandoc and markdown-mode, not the rest of the
+;; package.
 ;;
 ;; In a notmuch thread, HTML mail shows as Markdown, converted by pandoc
-;; (with the Lua filter bagatelle-notmuch-pandoc.lua, next to this file)
-;; and styled as in `markdown-view-mode'.  Images are never fetched;
-;; only http, https and mailto links open.  Only attachments get a part
-;; button line.
+;; (with the Lua filter
+;; bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.lua, next to this
+;; file) and styled as in `markdown-view-mode'.  Images are never
+;; fetched; only http, https and mailto links open.  Only attachments
+;; get a part button line.
+;;
+;; How a part gets there: `gm/bagatelle-notmuch-pandoc--show-setup'
+;; makes `gm/bagatelle-notmuch-pandoc-render-html-part' the HTML
+;; renderer of each notmuch-show buffer.  That function decodes the
+;; HTML, converts it with pandoc, styles the Markdown and inserts it.
 ;;
 ;; Loading this file sets this up (a hook and an advice).  It loads
 ;; neither notmuch nor markdown-mode.
@@ -43,20 +51,14 @@
   "notmuch shows HTML mail as Markdown, converted by pandoc."
   :group 'mail)
 
-;; In a notmuch-show buffer, `gm/bagatelle-notmuch-pandoc--show-setup'
-;; sets `mm-text-html-renderer' to
-;; `gm/bagatelle-notmuch-pandoc-render-html-part' (buffer-local).  This
-;; value is not `shr', so notmuch gives HTML parts to the Gnus mm
-;; library.  mm calls `gm/bagatelle-notmuch-pandoc-render-html-part' with
-;; the handle of the part.  That function decodes the HTML, converts it
-;; to Markdown with pandoc, and inserts the Markdown.
-
 (defconst gm/bagatelle-notmuch-pandoc--filter
-  (expand-file-name "bagatelle-notmuch-pandoc.lua"
-                    (file-name-directory
-                     (or load-file-name byte-compile-current-file
-                         buffer-file-name)))
-  "Lua filter for pandoc.  It flattens tables.")
+  (expand-file-name
+   "bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.lua"
+   (file-name-directory
+    (or load-file-name byte-compile-current-file buffer-file-name)))
+  "The Lua filter for pandoc, a file next to this one.
+It flattens tables, trims line breaks, and gives a linked image a text
+label.")
 
 (defconst gm/bagatelle-notmuch-pandoc--format
   (concat "markdown"
@@ -70,8 +72,10 @@ backslash.  Without smart, pandoc does not backslash-escape -- and
 quotes.")
 
 (defun gm/bagatelle-notmuch-pandoc-html-to-markdown (html)
-  "Convert HTML to Markdown with pandoc and its Lua filter.
-The filter is `gm/bagatelle-notmuch-pandoc--filter'.
+  "Return the string HTML as Markdown, converted by pandoc.
+pandoc runs with the Lua filter `gm/bagatelle-notmuch-pandoc--filter',
+and with --sandbox so it reads no file and fetches nothing: mail is
+untrusted input.
 Signal an error, with the messages of pandoc, if pandoc is missing,
 fails, or gives a warning (for example, for input that is not valid
 UTF-8)."
@@ -96,10 +100,12 @@ UTF-8)."
                status (string-trim (buffer-string))))
       (buffer-string))))
 
-;; notmuch loads mm (the Gnus MIME library).  The macros `mm-with-part'
-;; and `mm-handle-type' are needed only to compile.  When this file loads
-;; as source, mm is not loaded at startup.  The macros expand when the
-;; functions first run, after notmuch has loaded mm.
+;; The `eval-when-compile' form below loads mm (the Gnus MIME library)
+;; only to compile this file, for the macros `mm-with-part' and
+;; `mm-handle-type'.  When this file loads as source, mm is not loaded
+;; at startup: the macros expand when the functions first run, after
+;; notmuch has loaded mm.  The `declare-function' and `defvar' forms
+;; after it name what mm defines.
 (eval-when-compile
   (when (bound-and-true-p byte-compile-current-file)
     (require 'mm-decode)))
@@ -125,9 +131,14 @@ none, use UTF-8.  Signal an error for an unknown charset."
 (declare-function notmuch-wash-excerpt-citations "notmuch-wash")
 
 (defun gm/bagatelle-notmuch-pandoc-render-html-part (handle)
-  "Insert the HTML part HANDLE at point as Markdown.
-This is the `mm-text-html-renderer' of notmuch-show buffers.  If pandoc
-fails, notmuch shows the error in place of the part.
+  "Insert the HTML part HANDLE at point as styled Markdown.
+Markdown reads like the plain text around it in the thread, and shows
+no remote content.  If pandoc fails, notmuch shows the error in place
+of the part.
+This is the `mm-text-html-renderer' of notmuch-show buffers (see
+`gm/bagatelle-notmuch-pandoc--show-setup').  That value is not `shr',
+so notmuch gives HTML parts to the Gnus mm library, and mm calls this
+function with the handle of the part.
 Quoted text is folded like a plain-text citation.  Quoted text is
 Markdown `>' lines, which pandoc writes for an HTML blockquote (this
 includes the quoted replies of Gmail).  A short signature after `-- ' is
@@ -142,16 +153,7 @@ any other Markdown blockquote in the mail."
       (narrow-to-region beg (point))
       (notmuch-wash-excerpt-citations nil nil))))
 
-;; Styling.  The thread buffer holds several messages and their headers,
-;; so this code does not turn on a Markdown mode there.  Instead,
-;; `markdown-view-mode' fontifies the Markdown of each part in a
-;; temporary buffer.  The code copies the text back with its text
-;; properties, as `markdown-fontify-code-block-natively' does for code
-;; blocks.  The markup stays in the text.  The `markdown-markup'
-;; invisibility spec hides it (see
-;; `gm/bagatelle-notmuch-pandoc--show-setup').  So the link commands and
-;; help-echo of markdown-mode work in the thread.  markdown-mode loads
-;; with the first HTML part, not at startup.
+;;; Styling
 
 (defvar markdown-mode-mouse-map)
 (declare-function markdown-view-mode "markdown-mode")
@@ -243,18 +245,26 @@ in each run of the `keymap' property."
 (defun gm/bagatelle-notmuch-pandoc-fontify-markdown (markdown)
   "Return MARKDOWN with the text properties of `markdown-view-mode'.
 The text has styles for headings, emphasis, lists, quotes and code.  The
-markup stays in the text and is hidden.  Links open with the commands of
-markdown-mode, as in a markdown-view-mode buffer.  Images never display
-\(the Lua filter gives a linked image a text label)."
+markup stays in the text and is hidden.  RET and the mouse follow a
+link (see `gm/bagatelle-notmuch-pandoc-link-map').  Images never display
+\(the Lua filter gives a linked image a text label).
+The thread buffer holds several messages and their headers, so no
+Markdown mode is turned on there.  Instead `markdown-view-mode'
+fontifies the Markdown of each part in a temporary buffer, and the text
+comes back with its text properties, as
+`markdown-fontify-code-block-natively' does for code blocks.  The
+`markdown-markup' invisibility spec hides the markup (see
+`gm/bagatelle-notmuch-pandoc--show-setup').  markdown-mode loads here,
+with the first HTML part, not at startup."
   (require 'markdown-mode)
   (gm/bagatelle-notmuch-pandoc--use-link-map
    (gm/bagatelle-notmuch-pandoc--view-mode-text markdown)))
 
-;; notmuch makes a button of every URL in the thread, including the
-;; hidden URL of a Markdown link.  The underline of that button shows
-;; around the link text.  Remove the buttons on hidden text.
 (defun gm/bagatelle-notmuch-pandoc--unbutton-hidden-urls (start end)
   "Remove the URL buttons of notmuch on invisible text from START to END.
+notmuch makes a button of every URL in the thread, including the hidden
+URL of a Markdown link, and the underline of that button would show
+around the link text.
 Runs after `notmuch-show-buttonise-links', on the same lines."
   (save-excursion
     (dolist (overlay (overlays-in (progn (goto-char start)
@@ -297,7 +307,9 @@ buffers.  The second argument is not used."
   "Show the HTML parts in this notmuch-show buffer as Markdown.
 The Markdown markup is hidden, as in markdown-view-mode.  Only
 attachments get part buttons (see
-`gm/bagatelle-notmuch-pandoc--part-button-p')."
+`gm/bagatelle-notmuch-pandoc--part-button-p').
+The settings are buffer-local, so HTML mail in Gnus or elsewhere keeps
+its own renderer.  This is on `notmuch-show-mode-hook'."
   (setq-local mm-text-html-renderer #'gm/bagatelle-notmuch-pandoc-render-html-part)
   (add-to-invisibility-spec 'markdown-markup)
   (setq-local notmuch-show-insert-header-p-function
@@ -305,6 +317,6 @@ attachments get part buttons (see
 
 (add-hook 'notmuch-show-mode-hook #'gm/bagatelle-notmuch-pandoc--show-setup)
 
-(provide 'bagatelle-notmuch-pandoc)
+(provide 'bagatelle--notmuch-lieer-pandoc-openrouter-pandoc)
 
-;;; bagatelle-notmuch-pandoc.el ends here
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el ends here

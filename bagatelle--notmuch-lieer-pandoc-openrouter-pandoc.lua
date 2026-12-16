@@ -1,6 +1,7 @@
--- bagatelle-notmuch-pandoc.lua: pandoc filter for HTML mail.
+-- bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.lua: pandoc filter for HTML mail.
 --
--- Used by `gm/bagatelle-notmuch-html-to-markdown' in bagatelle-notmuch.el.
+-- Used by `gm/bagatelle-notmuch-pandoc-html-to-markdown' in
+-- bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el.
 --
 -- Every table is flattened: its cells' blocks follow one another.
 -- Line breaks at the edges of a paragraph are dropped (see below).

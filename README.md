@@ -9,75 +9,86 @@ Markdown. [OpenRouter](https://openrouter.ai/) is planned and not written
 yet. It is not the official repo of any of them, and it does not
 re-implement them. The part after `--` names the tools it touches.
 
-## What it does
+## The tools
 
-- **HTML mail shows as Markdown.** In a thread, each HTML part goes
-  through pandoc and a small Lua filter, then is styled as in
-  `markdown-view-mode` (from [markdown-mode](https://github.com/jrblevin/markdown-mode)):
-  headings, bold, lists, quotes and code are styled, and the markup is
-  hidden. Layout tables flatten to their cells. Quoted replies fold like
-  plain-text citations.
-- **No images, safe links.** The reader never shows or fetches images. An
-  image shows as its alt text. Only `http`, `https` and `mailto` links
-  open (`gm/bagatelle-notmuch-pandoc-link-prefixes`). `RET` on a link follows it
+- [notmuch](https://notmuchmail.org/) indexes a folder of mail on your
+  disk and searches it fast. It files nothing into folders: every message
+  has tags (`inbox`, `unread`, your own), and a search is a query over
+  tags and words. Its Emacs front end, notmuch.el, lists searches and
+  shows threads.
+- [lieer](https://github.com/gauteh/lieer) (the `gmi` command) copies a
+  Gmail account to that folder and back through the Gmail API. Gmail
+  labels become notmuch tags, and tag changes go back to Gmail as label
+  changes. It also sends mail through Gmail.
+- [pandoc](https://pandoc.org/) converts documents from one format to
+  another. Here it turns the HTML of a message into Markdown.
+- [OpenRouter](https://openrouter.ai/) gives one API for many language
+  models. It is planned and not here yet: nothing in this repo calls it.
+
+## What this tunes
+
+How the tools work together, with Gmail on the other end.
+
+- **Sync: nothing leaves the inbox by accident.** lieer pushes every tag
+  change to Gmail, so a key that archives in notmuch archives in Gmail
+  too. notmuch's `SPC` archives a thread when it reaches its end; here
+  `SPC` only scrolls and moves on. To archive, use `a`, `A`, `x` or `X`.
+- **Search: the hello screen is Gmail's sidebar.** The saved searches are
+  Primary, Inbox (all tabs), Starred, Sent, Drafts, All Mail, Updates and
+  Forums, with unread counts, built on the tags lieer makes of Gmail's
+  tabs. Searches list the newest thread first. The tags Gmail hides
+  (`inbox`, `unread`, the tab tags and the like) are hidden; your labels
+  show.
+- **Reading: HTML mail shows as Markdown.** Most Gmail mail is HTML. In a
+  thread, each HTML part goes through pandoc and a small Lua filter, then
+  is styled as in `markdown-view-mode` (from
+  [markdown-mode](https://github.com/jrblevin/markdown-mode)): headings,
+  bold, lists, quotes and code are styled, and the markup is hidden.
+  Layout tables flatten to their cells. Quoted replies fold like
+  plain-text citations. A message with a plain and an HTML part shows the
+  HTML one.
+- **Reading: no images, safe links.** The reader never shows or fetches
+  images, and pandoc runs in its sandbox. An image shows as its alt text.
+  Only `http`, `https` and `mailto` links open. `RET` on a link follows it
   instead of folding the message.
+- **Sending: through lieer, with Gmail's two buttons.** Once you name
+  your lieer directory, every message goes out through `gmi send`, and
+  Gmail keeps the Sent copy. In the composer, `C-c C-c` sends and then
+  archives the thread you reply to, as Gmail's "Send & archive".
+  `C-c C-S-c` only sends. Nothing is archived if the send fails. The
+  composer does not hard-wrap: each paragraph goes out as one line, and
+  Gmail wraps it when it shows it.
+- **By sender: one newsletter at a time.** notmuch can only sort by date.
+  A saved search whose name ends in ` (by sender)` lists its threads
+  grouped by sender (display name, in alphabetical order, newest first
+  within a group); Primary, Updates and Forums each come with one. `S` in
+  any search buffer turns the grouping on or off for that buffer. Find
+  the group of a newsletter, then tag or archive all of it at once.
+
+Loading the package sets all of this up (hooks, advice, keys, defaults of
+options and faces). It does not load notmuch: notmuch loads the first
+time you run a notmuch command. An option or a face you set yourself
+always wins over a default of this package.
+
+## Tuning single packages
+
+These touch notmuch.el only.
+
 - **Part buttons only for attachments.** No `[ text/html ]` or
   `[ multipart/alternative ]` lines; PDFs, images and other attachments
   keep their buttons.
-- **Threads grouped by sender.** A saved search whose name ends in
-  ` (by sender)` lists its threads grouped by sender (display name, in
-  alphabetical order, newest first within a group). `S` in any search
-  buffer turns the grouping on or off for that buffer. Use it to act on all
-  the mail of one newsletter at once.
-- **Send and archive, as in Gmail.** In the composer, `C-c C-c` sends and
-  then archives the thread you reply to (removes `inbox` from every message
-  of the thread). `C-c C-S-c` only sends. Nothing is archived if the send
-  fails.
-- **The composer does not hard-wrap.** Each paragraph goes out as one line,
-  and Gmail wraps it when it shows it.
-- **`SPC` in a thread never archives.** notmuch's default archives the
-  thread when `SPC` reaches its end, and lieer would push that to Gmail.
-  Here `SPC` only scrolls and moves on. To archive, use `a`, `A`, `x` or `X`.
-- **Optional centering.** Threads and the composer turn on
-  [olivetti](https://github.com/rnkn/olivetti) when it is installed
-  (`gm/bagatelle-notmuch-use-olivetti`).
-- **Fixture extractor.** When an HTML message renders badly,
-  `M-x gm/bagatelle-notmuch-scrub-message` writes a copy of it with all
-  content replaced by filler of the same shape, for a bug report or a test.
-  See "Fixture extractor" below.
+- **Calm colors**, as Gmail's dark theme. Dates, counts and tags are soft
+  grey. On a dark background nothing is bold: an unread thread has a
+  background one shade lighter, and each message header in a thread is a
+  soft bar. A starred thread keeps the normal colors; the star marks it.
+- **Centered text.** Threads and the composer turn on
+  [olivetti](https://github.com/rnkn/olivetti) when it is installed, in
+  a column 140 wide.
+- **A fixture extractor.** When an HTML message renders badly, one
+  command writes a copy of it with all content replaced by filler of the
+  same shape, for a bug report or a test. See "Fixture extractor" below.
 
-Loading the package sets all of this up (hooks, advice, keys). It does not
-load notmuch: notmuch loads the first time you run a notmuch command.
-
-## Files
-
-The package is one package, `bagatelle-notmuch`, in four files:
-
-| File | What it does |
-|---|---|
-| `bagatelle-notmuch.el` | The main file. Loads the two parts below, finds notmuch.el and checks its version, `SPC` that never archives, send and archive, the composer without hard wrap, olivetti. |
-| `bagatelle-notmuch-pandoc.el` | HTML mail as Markdown, with `bagatelle-notmuch-pandoc.lua`: the pandoc conversion, the styling, safe links, part buttons only for attachments. |
-| `bagatelle-notmuch-by-sender.el` | Searches grouped by sender: the ` (by sender)` saved searches and the `S` key. |
-| `bagatelle-notmuch-scrub.el` | The fixture extractor, for bugs in the pandoc part. Loads the first time you run one of its commands. |
-
-The two parts also work alone, without the main file and without each
-other. Install the package as below, then require only the part you want
-instead of `bagatelle-notmuch`:
-
-```elisp
-(use-package bagatelle-notmuch
-  :vc (:url "https://github.com/gmarceau/emacs-bagatelle--notmuch-lieer-pandoc-openrouter"
-       :rev :newest)
-  :defer t)
-(require 'bagatelle-notmuch-by-sender)   ; or bagatelle-notmuch-pandoc
-```
-
-A part alone does not put notmuch.el on your `load-path`: do that
-yourself if notmuch.el is not already there. Each file's options are in
-its own Customize group (`gm/bagatelle-notmuch-pandoc`,
-`gm/bagatelle-notmuch-by-sender`), which the main group also lists.
-
-## What it needs
+## Requirements
 
 - Emacs 30.1 or newer.
 - notmuch, with the notmuch.el that comes with it. On macOS:
@@ -89,28 +100,42 @@ its own Customize group (`gm/bagatelle-notmuch-pandoc`,
   `notmuch` command.
 - pandoc (`brew install pandoc`; tested with 3.14).
 - markdown-mode (installed as a dependency).
-- lieer, if you sync with Gmail and send through it. [SETUP.md](SETUP.md)
-  is a step-by-step guide to Gmail + notmuch + lieer on macOS.
+- lieer, to sync with Gmail and send through it. **[SETUP.md](SETUP.md)
+  is a step-by-step guide to Gmail + notmuch + lieer on macOS**; do it
+  first if you have no mail on disk yet.
 - olivetti, optional.
 
 ## Install
 
+This is my own setup:
+
 ```elisp
-(use-package bagatelle-notmuch
+(use-package bagatelle--notmuch-lieer-pandoc-openrouter
   :vc (:url "https://github.com/gmarceau/emacs-bagatelle--notmuch-lieer-pandoc-openrouter"
        :rev :newest)
-  :demand t
-  :bind ("C-c m" . notmuch))
+  :demand t)
 ```
 
-Set `gm/bagatelle-notmuch-notmuch-lisp-directory` before the package
-loads (in your Customize file, or with use-package `:init`) if notmuch.el
-is somewhere else.
+Then name your lieer directory (the one `gmi init` made; SETUP.md,
+step 5), in Customize or in your init file. It has no default because
+the path names your own account. Without it, everything works except
+sending.
+
+```elisp
+(setopt gm/bagatelle-notmuch-lieer-directory "/opt/mail/you.gmail")
+```
+
+`C-c m m` now opens notmuch.
+
+If notmuch.el is not where Homebrew puts it and not on your `load-path`,
+set `gm/bagatelle-notmuch-notmuch-lisp-directory` before the package
+loads (in your Customize file, or with use-package `:init`).
 
 ## Commands and keys
 
 | Where | Key | Command |
 |---|---|---|
+| anywhere | `C-c m m` | `notmuch` |
 | search buffer | `S` | `gm/bagatelle-notmuch-by-sender-toggle` |
 | thread | `SPC` | `notmuch-show-advance` (never archives) |
 | link in a thread | `RET`, `mouse-2` | `gm/bagatelle-notmuch-pandoc-follow-link` |
@@ -119,64 +144,121 @@ is somewhere else.
 | notmuch-show buffer | – | `M-x gm/bagatelle-notmuch-scrub-message` |
 | anywhere | – | `M-x gm/bagatelle-notmuch-scrub-file`, `M-x gm/bagatelle-notmuch-scrub-render-file` |
 
-All the other keys are notmuch's own.
+`C-c m m` is bound only if it is free: a binding you already have on
+`C-c m m` or on `C-c m` stays. All the other keys are notmuch's own.
 
 ## Options
 
 | Option | Default | What it does |
 |---|---|---|
+| `gm/bagatelle-notmuch-lieer-directory` | `nil` (sending not set up) | Your lieer directory; setting it sends mail through `gmi` |
 | `gm/bagatelle-notmuch-notmuch-lisp-directory` | Homebrew's path | Where notmuch.el is |
 | `gm/bagatelle-notmuch-use-olivetti` | `t` | Center threads and the composer with olivetti |
+| `gm/bagatelle-notmuch-olivetti-body-width` | `140` | Width of that column; `nil` keeps your `olivetti-body-width` |
 | `gm/bagatelle-notmuch-by-sender-suffix` | `" (by sender)"` | End of the name of a saved search grouped by sender |
 | `gm/bagatelle-notmuch-pandoc-link-prefixes` | http, https, mailto | The only links that open |
 | `gm/bagatelle-notmuch-scrub-directory` | `nil` (current directory) | Where the scrub commands offer to write |
 
+## Defaults it gives to notmuch and message.el
+
+The package gives these options and faces of other packages my values.
+It never undoes a choice of yours: an option keeps your value if you
+saved it in Customize (before or after the package loads), or if it
+already has a value that is not its standard one when the package loads.
+A face keeps what you set in Customize or in a theme.
+
+Reading (always):
+
+| Option | Value |
+|---|---|
+| `notmuch-saved-searches` | Gmail's sidebar: Primary (`i`), Inbox (all tabs), Starred (`s`), Sent, Drafts, All Mail (`a`), Updates (`u`), Forums, then Primary, Updates and Forums ` (by sender)` |
+| `notmuch-show-empty-saved-searches` | `t` |
+| `notmuch-search-oldest-first` | `nil` (newest first) |
+| `notmuch-multipart/alternative-discouraged` | `("text/plain")` (show the HTML part) |
+| `notmuch-tag-formats` | hides `inbox`, `unread`, `sent`, `draft`, `attachment`, `signed`, `encrypted`, `important`, `personal`, `social`, `updates`, `forums`, `promotions`, `new`, `replied`, `passed`, `YELLOW_STAR`; `flagged` is a star |
+
+Counts are unread messages, except Inbox (all tabs) and Drafts (all).
+Gmail's tabs show up as the tags `personal`, `social`, `updates`,
+`forums` and `promotions` once lieer is told to pull them (see SETUP.md,
+step 5).
+
+Sending (only when `gm/bagatelle-notmuch-lieer-directory` is set):
+
+| Option | Value |
+|---|---|
+| `mail-user-agent` | `notmuch-user-agent` |
+| `message-confirm-send` | `t` |
+| `message-send-mail-function` | `message-send-mail-with-sendmail` |
+| `sendmail-program` | `"gmi"` |
+| `message-sendmail-extra-arguments` | `("send" "--quiet" "-t" "-C" "<your lieer directory>")` |
+| `notmuch-fcc-dirs` | `nil` (Gmail keeps the Sent copy) |
+| `notmuch-mua-send-hook` | `(notmuch-mua-attachment-check)` |
+
+`--quiet` matters: any output from gmi reads as a failed send.
+
+Faces (once notmuch loads): `notmuch-search-date`,
+`notmuch-search-count` and `notmuch-tag-face` are grey (`#8a8f94`);
+`notmuch-search-flagged-face` adds nothing; on a dark background
+`notmuch-search-unread-face` is the background `#1f2224` and
+`notmuch-message-summary-face` the background `#1f2225`. On a light
+background those two keep notmuch's own look.
+
 ## Left to your own config
 
-This package sets no notmuch or message.el option. These are yours, in
-your Customize file or with `setopt`. The values below are the ones I use
-with a Gmail account synced by lieer in `/opt/mail/you.gmail`.
+- **Your lieer directory** (`gm/bagatelle-notmuch-lieer-directory`): the
+  path names your own account.
+- **Your own saved searches.** To group one by sender, end its name in
+  ` (by sender)` and wrap the query in parentheses so it differs from the
+  plain entry's query (otherwise both would share one buffer):
 
-**Sending through lieer** (`gmi send` talks to the Gmail API; Gmail keeps
-the Sent copy):
+  ```elisp
+  (:name "Lists" :query "tag:lists")
+  (:name "Lists (by sender)" :query "(tag:lists)")
+  ```
+
+- **A Labels section on the hello screen** (`notmuch-hello-sections`):
+  the labels are your own.
+- **The current line** in the lists is the `hl-line` face, which other
+  packages use too. Mine is a faint blue:
+  `(set-face-attribute 'hl-line nil :inherit nil :background "#1c2b3d")`.
+
+## Files
+
+The package is one package, `bagatelle--notmuch-lieer-pandoc-openrouter`,
+in four Lisp files and a Lua filter:
+
+| File | What it does |
+|---|---|
+| `bagatelle--notmuch-lieer-pandoc-openrouter.el` | The main file. Loads the two parts below, finds notmuch.el and checks its version, gives the defaults, `C-c m m`, `SPC` that never archives, sending, send and archive, the composer without hard wrap, olivetti. |
+| `bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el` | HTML mail as Markdown, with `bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.lua`: the pandoc conversion, the styling, safe links, part buttons only for attachments. |
+| `bagatelle--notmuch-lieer-pandoc-openrouter-by-sender.el` | Searches grouped by sender: the ` (by sender)` saved searches and the `S` key. |
+| `bagatelle--notmuch-lieer-pandoc-openrouter-scrub.el` | The fixture extractor, for bugs in the pandoc part. Loads the first time you run one of its commands. |
+
+The two parts also work alone, without the main file and without each
+other. Install the package as below, then require only the part you want:
 
 ```elisp
-(setopt mail-user-agent 'notmuch-user-agent
-        message-confirm-send t
-        message-send-mail-function #'message-send-mail-with-sendmail
-        sendmail-program "gmi"
-        ;; --quiet matters: any output from gmi reads as a failed send.
-        message-sendmail-extra-arguments
-        '("send" "--quiet" "-t" "-C" "/opt/mail/you.gmail")
-        notmuch-fcc-dirs nil
-        notmuch-mua-send-hook '(notmuch-mua-attachment-check))
+(use-package bagatelle--notmuch-lieer-pandoc-openrouter
+  :vc (:url "https://github.com/gmarceau/emacs-bagatelle--notmuch-lieer-pandoc-openrouter"
+       :rev :newest)
+  :defer t)
+(require 'bagatelle--notmuch-lieer-pandoc-openrouter-by-sender)
+;; or
+(require 'bagatelle--notmuch-lieer-pandoc-openrouter-pandoc)
 ```
 
-**Always show the HTML part** of a message that has both a plain and an
-HTML part:
-
-```elisp
-(setopt notmuch-multipart/alternative-discouraged '("text/plain"))
-```
-
-**Saved searches grouped by sender.** The name ends in ` (by sender)`.
-Wrap the query in parentheses so it differs from the plain entry's query
-(otherwise both would share one buffer):
-
-```elisp
-(setopt notmuch-saved-searches
-        '((:name "Inbox" :query "tag:inbox" :key "i")
-          (:name "Updates" :query "tag:inbox and tag:updates" :key "u")
-          (:name "Updates (by sender)" :query "(tag:inbox and tag:updates)")))
-```
-
-Gmail's tabs show up as the tags `personal`, `social`, `updates`, `forums`
-and `promotions` once lieer is told to pull them (see SETUP.md, step 5).
-
-Also yours: a key for `notmuch`, colors (notmuch's faces), which tags to
-hide (`notmuch-tag-formats`), and `olivetti-body-width`.
+A part alone does not put notmuch.el on your `load-path`: do that
+yourself if notmuch.el is not already there. A part alone gives none of
+the defaults above; with the pandoc part alone, set
+`notmuch-multipart/alternative-discouraged` to `("text/plain")` yourself
+to always see the HTML part. Each file's options are in its own
+Customize group (`gm/bagatelle-notmuch-pandoc`,
+`gm/bagatelle-notmuch-by-sender`), which the main group
+(`gm/bagatelle-notmuch`) also lists.
 
 ## Sending mail
+
+With `gm/bagatelle-notmuch-lieer-directory` set:
 
 1. Every way to write mail opens the notmuch composer: `r` and `R` in a
    thread, `m` on the hello screen, `C-x m`, and a `mailto:` link.
@@ -197,7 +279,7 @@ before you send, so look at the buffer.
 ## Fixture extractor
 
 When an HTML message renders badly, turn it into a test fixture with no
-content (`bagatelle-notmuch-scrub.el`):
+content (`bagatelle--notmuch-lieer-pandoc-openrouter-scrub.el`):
 
 - `M-x gm/bagatelle-notmuch-scrub-message` in a notmuch-show buffer (or
   `M-x gm/bagatelle-notmuch-scrub-file` on a saved `.html` file) writes a
@@ -224,13 +306,12 @@ The tests use only synthetic mail, in a temporary Maildir with its own
 notmuch config; they never touch your mail or the network. They need
 notmuch, pandoc and markdown-mode (found in `package-user-dir`); tests
 that need notmuch or pandoc are skipped without them. The tests of the
-two parts (`test/bagatelle-notmuch-pandoc-test.el`,
-`test/bagatelle-notmuch-by-sender-test.el`) load only their own file, and
-each checks that its file loads alone in `emacs -Q --batch`. From the repo
-root:
+two parts (`test/…-pandoc-test.el`, `test/…-by-sender-test.el`) load only
+their own file, and each checks that its file loads alone in
+`emacs -Q --batch`. From the repo root:
 
 ```sh
-for t in test/bagatelle-notmuch-*test.el; do
+for t in test/bagatelle--notmuch-lieer-pandoc-openrouter-*test.el; do
   emacs -Q --batch -l "$t" -f ert-run-tests-batch-and-exit
 done
 ```

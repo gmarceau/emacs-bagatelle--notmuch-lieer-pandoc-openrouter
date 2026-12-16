@@ -1,7 +1,7 @@
-;;; bagatelle-notmuch-test-harness.el --- Synthetic Maildir and notmuch sandbox for mail tests  -*- lexical-binding: t -*-
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-test-harness.el --- Synthetic Maildir and notmuch sandbox for mail tests  -*- lexical-binding: t -*-
 
 ;; Shared by the mail tests.  Load it with
-;;   (load (expand-file-name "bagatelle-notmuch-test-harness" <this directory>))
+;;   (load (expand-file-name "bagatelle--notmuch-lieer-pandoc-openrouter-test-harness" <this directory>))
 ;;
 ;; Privacy rule: tests never reach real mail.  Loading this file points
 ;; NOTMUCH_CONFIG at a file that doesn't exist, so a stray notmuch call
@@ -21,7 +21,7 @@
 
 (defconst gm/bagatelle-notmuch-test-emacs-directory
   (expand-file-name "../" gm/bagatelle-notmuch-test-directory)
-  "The root of the repository, where bagatelle-notmuch*.el live.")
+  "The root of the repository, where the files of the package live.")
 
 ;; The main file requires its two parts by feature name.
 (add-to-list 'load-path (directory-file-name gm/bagatelle-notmuch-test-emacs-directory))
@@ -32,9 +32,9 @@
     (cond (lib (file-name-directory lib))
           ((file-directory-p homebrew) homebrew)))
   "Directory of notmuch.el, or nil if it is not installed.
-Tests that need notmuch skip without it.  The tests of
-bagatelle-notmuch-pandoc.el and bagatelle-notmuch-by-sender.el use it,
-since they do not load the main file, which finds notmuch.el otherwise.")
+Tests that need notmuch skip without it.  The tests of the two parts
+\(the -pandoc.el and -by-sender.el files) use it, since they do not load
+the main file, which finds notmuch.el otherwise.")
 
 (when gm/bagatelle-notmuch-test-notmuch-lisp-directory
   (add-to-list 'load-path gm/bagatelle-notmuch-test-notmuch-lisp-directory))
@@ -256,5 +256,5 @@ removed afterwards."
              (kill-buffer buffer)))
          (delete-directory root t)))))
 
-(provide 'bagatelle-notmuch-test-harness)
-;;; bagatelle-notmuch-test-harness.el ends here
+(provide 'bagatelle--notmuch-lieer-pandoc-openrouter-test-harness)
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-test-harness.el ends here

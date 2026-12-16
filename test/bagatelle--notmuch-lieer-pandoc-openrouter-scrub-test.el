@@ -1,8 +1,8 @@
-;;; bagatelle-notmuch-scrub-test.el --- Tests for bagatelle-notmuch-scrub.el  -*- lexical-binding: t -*-
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-scrub-test.el --- Tests for bagatelle--notmuch-lieer-pandoc-openrouter-scrub.el  -*- lexical-binding: t -*-
 
-;; Run: emacs -Q --batch -l test/bagatelle-notmuch-scrub-test.el -f ert-run-tests-batch-and-exit
+;; Run: emacs -Q --batch -l test/bagatelle--notmuch-lieer-pandoc-openrouter-scrub-test.el -f ert-run-tests-batch-and-exit
 ;; Only synthetic HTML; the message test uses a temporary Maildir (see
-;; bagatelle-notmuch-test-harness.el).
+;; bagatelle--notmuch-lieer-pandoc-openrouter-test-harness.el).
 
 ;;; Code:
 
@@ -10,12 +10,12 @@
 (require 'cl-lib)
 (require 'dom)
 (eval-and-compile
-  (load (expand-file-name "bagatelle-notmuch-test-harness"
+  (load (expand-file-name "bagatelle--notmuch-lieer-pandoc-openrouter-test-harness"
                           (file-name-directory (or load-file-name
                                                    byte-compile-current-file
                                                    buffer-file-name))))
-  (load (expand-file-name "bagatelle-notmuch" gm/bagatelle-notmuch-test-emacs-directory) nil t)
-  (load (expand-file-name "bagatelle-notmuch-scrub" gm/bagatelle-notmuch-test-emacs-directory) nil t))
+  (load (expand-file-name "bagatelle--notmuch-lieer-pandoc-openrouter" gm/bagatelle-notmuch-test-emacs-directory) nil t)
+  (load (expand-file-name "bagatelle--notmuch-lieer-pandoc-openrouter-scrub" gm/bagatelle-notmuch-test-emacs-directory) nil t))
 
 (defvar notmuch-show-process-crypto)
 (declare-function notmuch-show "notmuch-show")
@@ -172,7 +172,7 @@
       (delete-directory dir t))))
 
 (ert-deftest gm/bagatelle-notmuch-scrub-render-file-uses-converter ()
-  "`gm/bagatelle-notmuch-scrub-render-file' shows what bagatelle-notmuch.el's converter returns."
+  "`gm/bagatelle-notmuch-scrub-render-file' shows what the pandoc converter returns."
   (let ((file (make-temp-file "mail-scrub-test-" nil ".html" "<p>Xx</p>"))
         (seen nil))
     (unwind-protect
@@ -186,7 +186,7 @@
       (delete-file file))))
 
 (ert-deftest gm/bagatelle-notmuch-scrub-render-file-errors ()
-  "Without bagatelle-notmuch.el's converter, a clear user error."
+  "Without the pandoc converter, a clear user error."
   (let ((file (make-temp-file "mail-scrub-test-" nil ".html" "<p>x</p>"))
         (converter (symbol-function 'gm/bagatelle-notmuch-pandoc-html-to-markdown)))
     (fmakunbound 'gm/bagatelle-notmuch-pandoc-html-to-markdown)
@@ -199,7 +199,7 @@
       (delete-file file))))
 
 (ert-deftest gm/bagatelle-notmuch-scrub-render-file-real-converter ()
-  "With bagatelle-notmuch.el's own converter, a scrubbed table renders as filler text."
+  "With the pandoc converter, a scrubbed table renders as filler text."
   (skip-unless (executable-find "pandoc"))
   (let ((file (make-temp-file "mail-scrub-test-" nil ".html"
                               (gm/bagatelle-notmuch-scrub-html gm/bagatelle-notmuch-scrub-test-html))))
@@ -254,7 +254,7 @@
     (should-error (gm/bagatelle-notmuch-scrub-message) :type 'user-error)))
 
 (ert-deftest gm/bagatelle-notmuch-scrub-loads-without-notmuch ()
-  "Loading bagatelle-notmuch-scrub.el in a fresh Emacs loads no notmuch and starts no process."
+  "Loading the scrub file in a fresh Emacs loads no notmuch, runs nothing."
   (with-temp-buffer
     (should (eq 0 (call-process
                    (expand-file-name invocation-name invocation-directory)
@@ -265,10 +265,10 @@
                                            call-process-region start-process))
                                 (advice-add f :before
                                             (lambda (&rest a) (push a started)))))
-                   "-l" (expand-file-name "bagatelle-notmuch-scrub"
+                   "-l" (expand-file-name "bagatelle--notmuch-lieer-pandoc-openrouter-scrub"
                                           gm/bagatelle-notmuch-test-emacs-directory)
                    "--eval" "(prin1 (list 'result (featurep 'notmuch) started))")))
     (goto-char (point-min))
     (should (search-forward "(result nil nil)" nil t))))
 
-;;; bagatelle-notmuch-scrub-test.el ends here
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-scrub-test.el ends here

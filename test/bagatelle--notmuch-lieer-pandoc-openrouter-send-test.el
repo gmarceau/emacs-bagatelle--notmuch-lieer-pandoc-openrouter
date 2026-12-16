@@ -1,7 +1,7 @@
-;;; bagatelle-notmuch-send-test.el --- Tests for sending mail through lieer  -*- lexical-binding: t -*-
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-send-test.el --- Tests for sending mail through lieer  -*- lexical-binding: t -*-
 
-;; Run: emacs -Q --batch -l test/bagatelle-notmuch-send-test.el -f ert-run-tests-batch-and-exit
-;; Only synthetic messages, in a temporary Maildir (see bagatelle-notmuch-test-harness.el).
+;; Run: emacs -Q --batch -l test/bagatelle--notmuch-lieer-pandoc-openrouter-send-test.el -f ert-run-tests-batch-and-exit
+;; Only synthetic messages, in a temporary Maildir (see bagatelle--notmuch-lieer-pandoc-openrouter-test-harness.el).
 ;; Nothing is ever sent: `sendmail-program' is a stub script that records
 ;; its arguments and its input in a temporary directory.
 
@@ -10,11 +10,11 @@
 (require 'ert)
 (require 'cl-lib)
 (eval-and-compile
-  (load (expand-file-name "bagatelle-notmuch-test-harness"
+  (load (expand-file-name "bagatelle--notmuch-lieer-pandoc-openrouter-test-harness"
                           (file-name-directory (or load-file-name
                                                    byte-compile-current-file
                                                    buffer-file-name))))
-  (load (expand-file-name "bagatelle-notmuch" gm/bagatelle-notmuch-test-emacs-directory) nil t)
+  (load (expand-file-name "bagatelle--notmuch-lieer-pandoc-openrouter" gm/bagatelle-notmuch-test-emacs-directory) nil t)
   (gm/bagatelle-notmuch-test-use-markdown-mode))
 
 (declare-function notmuch-mua-mail "notmuch-mua")
@@ -36,7 +36,7 @@
 (defvar shr-width)
 (defvar shr-use-fonts)
 
-;;;; The sending settings README.md suggests
+;;;; The sending settings the package gives
 
 (defconst gm/bagatelle-notmuch-send-test-settings
   '((mail-user-agent . notmuch-user-agent)
@@ -47,13 +47,16 @@
     (notmuch-fcc-dirs . nil)
     (notmuch-mua-send-hook . (notmuch-mua-attachment-check))
     (sendmail-program . "gmi"))
-  "The options for sending mail through lieer, as README.md sets them.")
+  "The options for sending mail through lieer.
+`gm/bagatelle-notmuch--sending-defaults' gives the same values for the
+lieer directory /opt/mail/you.gmail (see the defaults tests in
+bagatelle--notmuch-lieer-pandoc-openrouter-harness-test.el).")
 
 (defvar gm/bagatelle-notmuch-send-test-prompts nil
   "Prompts of `y-or-n-p' during a test, newest first.")
 
 (defmacro gm/bagatelle-notmuch-send-test-with-stub (spec &rest body)
-  "Run BODY with the README settings and a stub `sendmail-program'.
+  "Run BODY with the sending settings and a stub `sendmail-program'.
 SPEC is (DIR SCRIPT [MESSAGES]).  DIR (nil if BODY doesn't need it) is
 bound to the stub's temporary directory, where the stub writes its
 arguments to `args' and its input to `stdin'.  SCRIPT is shell code the
@@ -201,7 +204,7 @@ body on stdin, each paragraph on one line, no Fcc, after a confirm prompt."
 (ert-deftest gm/bagatelle-notmuch-send-reply-quotes-html-only-as-text ()
   "A reply to an HTML-only message quotes its readable text, as shr
 renders it (notmuch's stock reply; the Markdown renderer of
-bagatelle-notmuch.el is only for thread buffers).  No markup, no style, no script, no network.
+bagatelle--notmuch-lieer-pandoc-openrouter.el is only for thread buffers).  No markup, no style, no script, no network.
 shr fills paragraphs to the window width (at most `shr-max-width'; here
 `shr-width' stands in for it), so a long paragraph is quoted as several
 lines."
@@ -465,4 +468,4 @@ gets replied."
                                     "C-c C-c")))))
     (should (equal (length (gm/bagatelle-notmuch-send-test-ids "tag:inbox")) 4))))
 
-;;; bagatelle-notmuch-send-test.el ends here
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-send-test.el ends here

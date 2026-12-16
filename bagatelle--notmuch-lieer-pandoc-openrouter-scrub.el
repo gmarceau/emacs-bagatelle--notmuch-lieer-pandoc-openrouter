@@ -1,4 +1,4 @@
-;;; bagatelle-notmuch-scrub.el --- Turn a badly rendered HTML mail into a content-free fixture  -*- lexical-binding: t -*-
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-scrub.el --- Turn a badly rendered HTML mail into a content-free fixture  -*- lexical-binding: t -*-
 
 ;; Copyright (C) 2026 Guillaume Marceau
 
@@ -37,19 +37,20 @@
 ;;
 ;; `gm/bagatelle-notmuch-scrub-render-file' shows an HTML file the way
 ;; the mail reader would (with the converter of
-;; bagatelle-notmuch-pandoc.el), so you can check that the scrubbed copy
-;; still shows the defect.
+;; bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el), so you can
+;; check that the scrubbed copy still shows the defect.
 ;; Known limit: libxml repairs broken markup while parsing, so a defect
 ;; caused by malformed HTML may not survive.
 ;;
-;; Tests: test/bagatelle-notmuch-scrub-test.el.
+;; Tests: test/bagatelle--notmuch-lieer-pandoc-openrouter-scrub-test.el.
 
 ;;; Code:
 
 (require 'cl-lib)
 (require 'dom)
 
-(declare-function gm/bagatelle-notmuch-pandoc-html-to-markdown "bagatelle-notmuch-pandoc")
+(declare-function gm/bagatelle-notmuch-pandoc-html-to-markdown
+                  "bagatelle--notmuch-lieer-pandoc-openrouter-pandoc")
 
 (defgroup gm/bagatelle-notmuch-scrub nil
   "Turning badly rendered HTML mail into content-free test fixtures."
@@ -153,7 +154,9 @@ Lower-case letters (of any script) become x, upper-case ones X, digits
         children)))))
 
 (defun gm/bagatelle-notmuch-scrub-html (html)
-  "Return a scrubbed HTML document with the structure of the string HTML."
+  "Return a scrubbed HTML document with the structure of the string HTML.
+Text, URLs and attribute values become filler of the same shape; the
+Commentary of this file says which tags and attributes are kept."
   (let ((dom (with-temp-buffer
                (insert html)
                (libxml-parse-html-region (point-min) (point-max)))))
@@ -219,7 +222,9 @@ M-x gm/bagatelle-notmuch-scrub-render-file shows how it renders"
 ;;;###autoload
 (defun gm/bagatelle-notmuch-scrub-file (file)
   "Write a content-free copy of the HTML FILE, then open it.
-See `gm/bagatelle-notmuch-scrub-html' for what is kept."
+You are asked where to write it.  The copy keeps the structure of the
+file and none of its words, so it can go in a bug report or a test.
+The Commentary of this file says what is kept."
   (interactive "fHTML file to scrub: ")
   (gm/bagatelle-notmuch-scrub--write
    (with-temp-buffer
@@ -243,6 +248,9 @@ See `gm/bagatelle-notmuch-scrub-html' for what is kept."
 ;;;###autoload
 (defun gm/bagatelle-notmuch-scrub-message ()
   "Write a content-free copy of the HTML part of the message at point.
+You are asked where to write it, and the copy opens.  It keeps the
+structure of the message and none of its words, so a message that
+renders badly can become a test fixture.
 Run it in a notmuch-show buffer, on the message that renders badly."
   (interactive)
   (unless (derived-mode-p 'notmuch-show-mode)
@@ -258,14 +266,15 @@ Run it in a notmuch-show buffer, on the message that renders badly."
 ;;;###autoload
 (defun gm/bagatelle-notmuch-scrub-render-file (file)
   "Show the HTML FILE the way the mail reader renders HTML mail.
+A buffer pops up with the Markdown that a message with this HTML would
+show.  Use it to check that a scrubbed copy still shows the defect.
 It uses the same converter as a message,
 `gm/bagatelle-notmuch-pandoc-html-to-markdown' in
-bagatelle-notmuch-pandoc.el.  Use it to check that a scrubbed copy
-still shows the defect."
+bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el."
   (interactive "fHTML file to render: ")
   (unless (fboundp 'gm/bagatelle-notmuch-pandoc-html-to-markdown)
     (user-error "No HTML converter: `gm/bagatelle-notmuch-pandoc-html-to-markdown' \
-is not defined (is bagatelle-notmuch-pandoc.el loaded?)"))
+is not defined (is bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el loaded?)"))
   (let* ((html (with-temp-buffer
                  (insert-file-contents file)
                  (buffer-string)))
@@ -281,5 +290,5 @@ is not defined (is bagatelle-notmuch-pandoc.el loaded?)"))
     (pop-to-buffer buffer)
     buffer))
 
-(provide 'bagatelle-notmuch-scrub)
-;;; bagatelle-notmuch-scrub.el ends here
+(provide 'bagatelle--notmuch-lieer-pandoc-openrouter-scrub)
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-scrub.el ends here

@@ -1,4 +1,4 @@
-;;; bagatelle-notmuch-by-sender.el --- notmuch searches grouped by sender  -*- lexical-binding: t -*-
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-by-sender.el --- notmuch searches grouped by sender  -*- lexical-binding: t -*-
 
 ;; Copyright (C) 2026 Guillaume Marceau
 
@@ -22,13 +22,18 @@
 
 ;;; Commentary:
 
-;; Part of the bagatelle-notmuch package.  It works alone too:
-;; (require 'bagatelle-notmuch-by-sender) needs only notmuch.el, not the
-;; rest of the package.
+;; Part of the bagatelle--notmuch-lieer-pandoc-openrouter package.  It
+;; works alone too:
+;; (require 'bagatelle--notmuch-lieer-pandoc-openrouter-by-sender)
+;; needs only notmuch.el, not the rest of the package.
 ;;
 ;; notmuch can only sort by date.  A saved search whose name ends in
 ;; " (by sender)" lists its threads grouped by sender instead.  S in any
 ;; search buffer turns this on or off for that buffer.
+;;
+;; The groups are in alphabetical order, the threads of one sender in
+;; the order notmuch gave (newest first).  The sender of a thread is its
+;; first matching author, by display name.
 ;;
 ;; Loading this file sets this up (a key and two advices) once notmuch
 ;; loads.  It does not load notmuch.
@@ -42,25 +47,13 @@
   "notmuch searches grouped by sender."
   :group 'mail)
 
-;; The groups are in alphabetical order, the threads of one sender in
-;; the order notmuch gave (newest first).  The sender of a thread is its
-;; first matching author, by display name.
-;;
-;; While such a search runs, `gm/bagatelle-notmuch-by-sender--hold-output'
-;; keeps the output of notmuch.  When the process exits,
-;; `gm/bagatelle-notmuch-by-sender--insert-sorted' sorts it and hands the
-;; threads to notmuch's own `notmuch-search-append-result'.  The buffer
-;; is empty until then, then complete and in order, so it never shows a
-;; half-sorted list, and the refresh keys (g, G) find the thread they
-;; target as in any other search.
-;;
-;; The query of such a saved search must differ from the query of the
-;; plain one, or both would share a buffer: wrap it in parentheses (see
-;; README.md).
 (defcustom gm/bagatelle-notmuch-by-sender-suffix " (by sender)"
   "The end of the name of a saved search that groups threads by sender.
 A saved search in `notmuch-saved-searches' whose :name ends with this
-string lists its threads grouped by sender."
+string lists its threads grouped by sender.
+The query of such a saved search must differ from the query of the
+plain one, or both would share a buffer: wrap it in parentheses (see
+README.md)."
   :type 'string)
 
 (defvar notmuch-saved-searches)
@@ -84,13 +77,12 @@ string lists its threads grouped by sender."
                                     (notmuch-saved-search-get search :name))))
             notmuch-saved-searches))
 
-;; S in a search buffer turns the grouping on or off for that buffer and
-;; runs the search again.  The choice survives g and G: it is
-;; permanent-local, because `notmuch-search-mode' (which every refresh
-;; calls) kills the other buffer-local variables.
 (defvar-local gm/bagatelle-notmuch-by-sender-override nil
-  "How this search buffer is sorted, when the user chose with S.
-nil follows the saved search; `on' groups by sender; `off' sorts by date.")
+  "How this search buffer is sorted, when you chose with S.
+nil follows the saved search; `on' groups by sender; `off' sorts by date.
+The choice survives g and G.  For that the variable is permanent-local:
+`notmuch-search-mode', which every refresh calls, kills the other
+buffer-local variables.")
 (put 'gm/bagatelle-notmuch-by-sender-override 'permanent-local t)
 
 (defun gm/bagatelle-notmuch-by-sender-p ()
@@ -104,7 +96,9 @@ nil follows the saved search; `on' groups by sender; `off' sorts by date.")
 
 (defun gm/bagatelle-notmuch-by-sender-toggle ()
   "Group the threads of this search by sender, or back to date order.
-Runs the search again; point stays on the same thread."
+The search runs again and point stays on the same thread.  Grouped, all
+the mail of one newsletter is together, to tag or archive at once.
+This is S in a search buffer; the choice holds for that buffer only."
   (interactive)
   (when (get-buffer-process (current-buffer))
     (user-error "The search is still running"))
@@ -124,7 +118,11 @@ authors, then the others."
 
 (defun gm/bagatelle-notmuch-by-sender--hold-output (filter proc string)
   "Around `notmuch-search-process-filter': keep STRING of a sorted search.
-Call FILTER with PROC and STRING for any other search."
+A search grouped by sender shows nothing while notmuch runs: its output
+is kept on PROC until `gm/bagatelle-notmuch-by-sender--insert-sorted'
+inserts it, in order, when PROC exits.  So the buffer never shows a
+half-sorted list.  Call FILTER with PROC and STRING for any other
+search."
   (let ((buffer (process-buffer proc)))
     (if (and (not gm/bagatelle-notmuch-by-sender--passing-output)
              (buffer-live-p buffer)
@@ -136,9 +134,13 @@ Call FILTER with PROC and STRING for any other search."
 
 (defun gm/bagatelle-notmuch-by-sender--insert-sorted (proc _msg)
   "Before `notmuch-search-process-sentinel': insert the held output of PROC.
-Threads go in sorted by sender (see above).  If notmuch failed, the
-output goes through `notmuch-search-process-filter' unsorted, so the
-error shows as usual.  If the process was killed, the output is dropped."
+The threads appear all at once, grouped by sender: groups in
+alphabetical order, the threads of one sender in the order notmuch gave.
+They go in through `notmuch-search-append-result' of notmuch, so the
+refresh keys (g, G) find the thread they target as in any other search.
+If notmuch failed, the output goes through
+`notmuch-search-process-filter' unsorted, so the error shows as usual.
+If the process was killed, the output is dropped."
   (when-let* ((chunks (process-get proc 'gm/bagatelle-notmuch-by-sender--held))
               (buffer (process-buffer proc))
               ((buffer-live-p buffer)))
@@ -161,6 +163,8 @@ error shows as usual.  If the process was killed, the output is dropped."
 
 (defvar notmuch-search-mode-map)
 
+;; This form binds S in search buffers and installs the two advices
+;; that hold and sort the output of a search, once notmuch has loaded.
 (with-eval-after-load 'notmuch
   (keymap-set notmuch-search-mode-map "S"
               #'gm/bagatelle-notmuch-by-sender-toggle)
@@ -169,6 +173,6 @@ error shows as usual.  If the process was killed, the output is dropped."
   (advice-add 'notmuch-search-process-sentinel :before
               #'gm/bagatelle-notmuch-by-sender--insert-sorted))
 
-(provide 'bagatelle-notmuch-by-sender)
+(provide 'bagatelle--notmuch-lieer-pandoc-openrouter-by-sender)
 
-;;; bagatelle-notmuch-by-sender.el ends here
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-by-sender.el ends here

@@ -1,13 +1,13 @@
-;;; bagatelle-notmuch-threads-test.el --- Saved searches and thread reading  -*- lexical-binding: t -*-
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-threads-test.el --- Saved searches and thread reading  -*- lexical-binding: t -*-
 
-;; Run: emacs -Q --batch -l test/bagatelle-notmuch-threads-test.el -f ert-run-tests-batch-and-exit
-;; Only synthetic messages, in a temporary Maildir (see bagatelle-notmuch-test-harness.el).
+;; Run: emacs -Q --batch -l test/bagatelle--notmuch-lieer-pandoc-openrouter-threads-test.el -f ert-run-tests-batch-and-exit
+;; Only synthetic messages, in a temporary Maildir (see bagatelle--notmuch-lieer-pandoc-openrouter-test-harness.el).
 ;;
 ;; Checks that notmuch.el's stock thread reading works on a deep and a
 ;; branching thread (point after n, p, N, P, M-n, M-p), that the hello
 ;; screen mirrors Gmail's sidebar (saved searches, a Labels section,
 ;; unread counts, newest first) with example settings, and that
-;; bagatelle-notmuch.el leaves notmuch's reply and compose keys alone.
+;; bagatelle--notmuch-lieer-pandoc-openrouter.el leaves notmuch's reply and compose keys alone.
 
 ;;; Code:
 
@@ -15,11 +15,11 @@
 (require 'cl-lib)
 
 (eval-and-compile
-  (load (expand-file-name "bagatelle-notmuch-test-harness"
+  (load (expand-file-name "bagatelle--notmuch-lieer-pandoc-openrouter-test-harness"
                           (file-name-directory (or load-file-name
                                                    byte-compile-current-file
                                                    buffer-file-name))))
-  (load (expand-file-name "bagatelle-notmuch" gm/bagatelle-notmuch-test-emacs-directory) nil t))
+  (load (expand-file-name "bagatelle--notmuch-lieer-pandoc-openrouter" gm/bagatelle-notmuch-test-emacs-directory) nil t))
 
 (defvar notmuch-saved-searches)
 (defvar notmuch-hello-sections)
@@ -369,4 +369,4 @@ collapsed: n and p skip it, N and P stop on it, and it stays unread."
     (notmuch-tree-next-message)
     (should (equal (notmuch-tree-get-message-id t) "r1@example.com"))))
 
-;;; bagatelle-notmuch-threads-test.el ends here
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-threads-test.el ends here

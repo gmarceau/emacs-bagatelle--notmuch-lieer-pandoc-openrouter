@@ -1,8 +1,8 @@
-;;; bagatelle-notmuch-by-sender-test.el --- Tests for bagatelle-notmuch-by-sender.el, searches grouped by sender  -*- lexical-binding: t -*-
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-by-sender-test.el --- Tests for bagatelle--notmuch-lieer-pandoc-openrouter-by-sender.el, searches grouped by sender  -*- lexical-binding: t -*-
 
-;; Run: emacs -Q --batch -l test/bagatelle-notmuch-by-sender-test.el -f ert-run-tests-batch-and-exit
-;; Loads bagatelle-notmuch-by-sender.el alone, not the main file.
-;; Only synthetic messages, in a temporary Maildir (see bagatelle-notmuch-test-harness.el).
+;; Run: emacs -Q --batch -l test/bagatelle--notmuch-lieer-pandoc-openrouter-by-sender-test.el -f ert-run-tests-batch-and-exit
+;; Loads bagatelle--notmuch-lieer-pandoc-openrouter-by-sender.el alone, not the main file.
+;; Only synthetic messages, in a temporary Maildir (see bagatelle--notmuch-lieer-pandoc-openrouter-test-harness.el).
 
 ;;; Code:
 
@@ -10,12 +10,12 @@
 (require 'cl-lib)
 
 (eval-and-compile
-  (load (expand-file-name "bagatelle-notmuch-test-harness"
+  (load (expand-file-name "bagatelle--notmuch-lieer-pandoc-openrouter-test-harness"
                           (file-name-directory (or load-file-name
                                                    byte-compile-current-file
                                                    buffer-file-name))))
   ;; Only this part, not the main file: it must work alone.
-  (require 'bagatelle-notmuch-by-sender))
+  (require 'bagatelle--notmuch-lieer-pandoc-openrouter-by-sender))
 
 (defvar notmuch-saved-searches)
 (defvar notmuch-search-oldest-first)
@@ -39,13 +39,13 @@
 ;;;; Loading
 
 (ert-deftest gm/bagatelle-notmuch-by-sender-loads-alone ()
-  "bagatelle-notmuch-by-sender.el loads alone in emacs -Q.
+  "bagatelle--notmuch-lieer-pandoc-openrouter-by-sender.el loads alone in emacs -Q.
 It loads neither notmuch nor the other files of the package; its key
 and advice wait for notmuch."
   (should (equal (gm/bagatelle-notmuch-test-require-alone
-                  'bagatelle-notmuch-by-sender
-                  '(list (featurep 'bagatelle-notmuch)
-                         (featurep 'bagatelle-notmuch-pandoc)
+                  'bagatelle--notmuch-lieer-pandoc-openrouter-by-sender
+                  '(list (featurep 'bagatelle--notmuch-lieer-pandoc-openrouter)
+                         (featurep 'bagatelle--notmuch-lieer-pandoc-openrouter-pandoc)
                          (featurep 'notmuch)
                          (commandp 'gm/bagatelle-notmuch-by-sender-toggle)
                          (and (assoc 'notmuch after-load-alist) t)))
@@ -180,4 +180,4 @@ The choice survives a refresh, and point stays on its thread."
       (should (save-excursion (goto-char (point-min))
                               (search-forward "End of search results." nil t))))))
 
-;;; bagatelle-notmuch-by-sender-test.el ends here
+;;; bagatelle--notmuch-lieer-pandoc-openrouter-by-sender-test.el ends here
