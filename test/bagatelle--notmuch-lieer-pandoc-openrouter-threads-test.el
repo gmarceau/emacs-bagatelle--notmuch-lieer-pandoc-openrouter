@@ -300,12 +300,13 @@ Entries with no unread messages stay; Drafts counts all its messages."
 
 (ert-deftest gm/bagatelle-notmuch-threads-navigate ()
   "Stock n, p, N, P, M-n, M-p on a deep and a branching thread.
-d3 is taken out of the inbox, so opened from the inbox search it is
-collapsed: n and p skip it, N and P stop on it, and it stays unread."
+d3 is read and out of the inbox, so it opens collapsed (the -gmail-ux.el
+part expands unread messages and the newest): n and p skip it, N and P
+stop on it."
   (skip-unless (file-directory-p gm/bagatelle-notmuch-notmuch-lisp-directory))
   (gm/bagatelle-notmuch-test-with-notmuch (gm/bagatelle-notmuch-threads-test-messages)
     (gm/bagatelle-notmuch-threads-test-tag-tabs)
-    (gm/bagatelle-notmuch-test-notmuch "tag" "-inbox" "--" "id:d3@example.com")
+    (gm/bagatelle-notmuch-test-notmuch "tag" "-inbox" "-unread" "--" "id:d3@example.com")
     (require 'notmuch)
     ;; Two threads: branching (newer, first line) then deep.
     (notmuch-search "tag:inbox and (tag:personal or tag:updates)")
@@ -324,7 +325,7 @@ collapsed: n and p skip it, N and P stop on it, and it stays unread."
       (gm/bagatelle-notmuch-threads-test-keys "n") (gm/bagatelle-notmuch-threads-test-at "r2")
       (gm/bagatelle-notmuch-threads-test-keys "P") (gm/bagatelle-notmuch-threads-test-at "r1a")
       (gm/bagatelle-notmuch-threads-test-keys "p") (gm/bagatelle-notmuch-threads-test-at "r1")
-      ;; Moving onto a message marks it read (notmuch's default).
+      ;; Opening the thread marked it read (the -gmail-ux.el part).
       (should-not (gm/bagatelle-notmuch-threads-test-unread-p "r1a"))
       ;; M-n: the next thread of the search, the deep one.
       (gm/bagatelle-notmuch-threads-test-keys "M-n")
@@ -342,12 +343,11 @@ collapsed: n and p skip it, N and P stop on it, and it stays unread."
       (gm/bagatelle-notmuch-threads-test-keys "P") (gm/bagatelle-notmuch-threads-test-at "d3")
       (should-not (notmuch-show-message-visible-p))
       (gm/bagatelle-notmuch-threads-test-keys "N") (gm/bagatelle-notmuch-threads-test-at "d4")
-      ;; Collapsed messages are passed over but not marked read.
-      (should (gm/bagatelle-notmuch-threads-test-unread-p "d3"))
       ;; M-p: back to the branching thread.
       (gm/bagatelle-notmuch-threads-test-keys "M-p")
       (should (eq major-mode 'notmuch-show-mode))
-      (should (equal (notmuch-show-get-message-id t) "r@example.com"))
+      ;; Now all read, so only the newest message, r1a, is open.
+      (should (equal (notmuch-show-get-message-id t) "r1a@example.com"))
       (should (equal notmuch-show-thread-id branching)))))
 
 (ert-deftest gm/bagatelle-notmuch-threads-tree-order ()

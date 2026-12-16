@@ -144,12 +144,13 @@ No key, no option default, no sending."
               notmuch-search-oldest-first
               notmuch-multipart/alternative-discouraged
               (notmuch-tag-format-tag '("inbox") '("inbox") "inbox")
-              (notmuch-tag-format-tag '("work") '("work") "work"))))
+              (notmuch-tag-format-tag '("work") '("work") "work")
+              (cadr (assoc "d" notmuch-tagging-keys)))))
     (list '("Primary" "Inbox (all tabs)" "Starred" "Sent" "Drafts"
             "All Mail" "Updates" "Forums" "Primary (by sender)"
             "Updates (by sender)" "Forums (by sender)")
           (concat "(" gm/bagatelle-notmuch--primary-query ")")
-          t nil '("text/plain") nil "work"))))
+          t nil '("text/plain") nil "work" '("+trash" "-inbox")))))
 
 (ert-deftest gm/bagatelle-notmuch-your-own-options-win ()
   "An option you saved in Customize or set yourself keeps its value.

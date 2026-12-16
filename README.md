@@ -58,6 +58,13 @@ How the tools work together, with Gmail on the other end.
   `C-c C-S-c` only sends. Nothing is archived if the send fails. The
   composer does not hard-wrap: each paragraph goes out as one line, and
   Gmail wraps it when it shows it.
+- **Threads: Gmail's conversations.** A list drops a thread as soon as
+  you archive, trash or spam it, with no refresh. `d` moves a thread to
+  Gmail's Trash (lieer syncs the tag `trash`; notmuch's own Delete adds
+  `deleted`, which lieer would push as a label). Opening a thread marks
+  it read and opens only its unread messages and its newest one. In a
+  thread, `+`, `-`, `k`, `a` and `x` act on the whole thread. See
+  "Gmail-like threads" below.
 - **By sender: one newsletter at a time.** notmuch can only sort by date.
   A saved search whose name ends in ` (by sender)` lists its threads
   grouped by sender (display name, in alphabetical order, newest first
@@ -127,6 +134,15 @@ sending.
 
 `C-c m m` now opens notmuch.
 
+Two more things in my setup are my own and not set by the package: a
+Labels section on the hello screen (`notmuch-hello-sections`, with my
+labels), and the current line in the lists, which is the `hl-line` face
+that other packages use too. Mine is a faint blue:
+
+```elisp
+(set-face-attribute 'hl-line nil :inherit nil :background "#1c2b3d")
+```
+
 If notmuch.el is not where Homebrew puts it and not on your `load-path`,
 set `gm/bagatelle-notmuch-notmuch-lisp-directory` before the package
 loads (in your Customize file, or with use-package `:init`).
@@ -138,6 +154,11 @@ loads (in your Customize file, or with use-package `:init`).
 | anywhere | `C-c m m` | `notmuch` |
 | search buffer | `S` | `gm/bagatelle-notmuch-by-sender-toggle` |
 | thread | `SPC` | `notmuch-show-advance` (never archives) |
+| search buffer | `d` | `gm/bagatelle-notmuch-gmail-ux-search-trash-thread` |
+| thread | `d` | `gm/bagatelle-notmuch-gmail-ux-show-trash-thread-then-next` |
+| thread | `a` / `x` | `notmuch-show-archive-thread-then-next` / `notmuch-show-archive-thread-then-exit` (the whole thread) |
+| thread | `+` / `-` | `gm/bagatelle-notmuch-gmail-ux-show-add-tag-thread` / `gm/bagatelle-notmuch-gmail-ux-show-remove-tag-thread` |
+| thread | `k` | `gm/bagatelle-notmuch-gmail-ux-show-tag-jump-thread` |
 | link in a thread | `RET`, `mouse-2` | `gm/bagatelle-notmuch-pandoc-follow-link` |
 | composer | `C-c C-c` | `gm/bagatelle-notmuch-send-and-archive` |
 | composer | `C-c C-S-c` | `notmuch-mua-send-and-exit` (send only; GUI Emacs only) |
@@ -155,9 +176,19 @@ loads (in your Customize file, or with use-package `:init`).
 | `gm/bagatelle-notmuch-notmuch-lisp-directory` | Homebrew's path | Where notmuch.el is |
 | `gm/bagatelle-notmuch-use-olivetti` | `t` | Center threads and the composer with olivetti |
 | `gm/bagatelle-notmuch-olivetti-body-width` | `140` | Width of that column; `nil` keeps your `olivetti-body-width` |
+| `gm/bagatelle-notmuch-gmail-ux-trash-tags` | `("+trash" "-inbox")` | What `d` does to a thread |
 | `gm/bagatelle-notmuch-by-sender-suffix` | `" (by sender)"` | End of the name of a saved search grouped by sender |
 | `gm/bagatelle-notmuch-pandoc-link-prefixes` | http, https, mailto | The only links that open |
 | `gm/bagatelle-notmuch-scrub-directory` | `nil` (current directory) | Where the scrub commands offer to write |
+
+To group one of your own saved searches by sender, end its name in
+` (by sender)` and wrap the query in parentheses so it differs from the
+plain entry's query (otherwise both would share one buffer):
+
+```elisp
+(:name "Lists" :query "tag:lists")
+(:name "Lists (by sender)" :query "(tag:lists)")
+```
 
 ## Defaults it gives to notmuch and message.el
 
@@ -174,6 +205,7 @@ Reading (always):
 | `notmuch-saved-searches` | Gmail's sidebar: Primary (`i`), Inbox (all tabs), Starred (`s`), Sent, Drafts, All Mail (`a`), Updates (`u`), Forums, then Primary, Updates and Forums ` (by sender)` |
 | `notmuch-show-empty-saved-searches` | `t` |
 | `notmuch-search-oldest-first` | `nil` (newest first) |
+| `notmuch-tagging-keys` | notmuch's `k` menu, but Delete (`k d`) is `+trash -inbox`, not `+deleted -inbox` |
 | `notmuch-multipart/alternative-discouraged` | `("text/plain")` (show the HTML part) |
 | `notmuch-tag-formats` | hides `inbox`, `unread`, `sent`, `draft`, `attachment`, `signed`, `encrypted`, `important`, `personal`, `social`, `updates`, `forums`, `promotions`, `new`, `replied`, `passed`, `YELLOW_STAR`; `flagged` is a star |
 
@@ -203,38 +235,73 @@ Faces (once notmuch loads): `notmuch-search-date`,
 `notmuch-message-summary-face` the background `#1f2225`. On a light
 background those two keep notmuch's own look.
 
-## Left to your own config
+## Gmail-like threads
 
-- **Your lieer directory** (`gm/bagatelle-notmuch-lieer-directory`): the
-  path names your own account.
-- **Your own saved searches.** To group one by sender, end its name in
-  ` (by sender)` and wrap the query in parentheses so it differs from the
-  plain entry's query (otherwise both would share one buffer):
+`bagatelle--notmuch-lieer-pandoc-openrouter-gmail-ux.el`. Where notmuch.el
+surprises a Gmail user:
 
-  ```elisp
-  (:name "Lists" :query "tag:lists")
-  (:name "Lists (by sender)" :query "(tag:lists)")
-  ```
+1. **Delete goes to Gmail's Trash.** lieer syncs only the tag `trash` to
+   Gmail's Trash; any other tag becomes a Gmail label.
+   - `d` in a search trashes the thread at point (`+trash -inbox`) and
+     moves to the next line, as `a` does. With a region, every thread in
+     it; `C-u d` takes them out of the Trash.
+   - `d` in a thread trashes every message of it, then shows the next
+     thread (or goes back to the list).
+   - `k d` does the same through the `notmuch-tagging-keys` default of
+     the main file.
+   - Keep `trash` in your notmuch config's `search.exclude_tags`
+     (SETUP.md does) so trashed mail stays out of searches.
+2. **Opening a thread marks it read**, every message, open or
+   collapsed. notmuch only marks a message read when point lands on it
+   while it is open. `+ unread RET` marks the thread unread again, and
+   it stays unread while the thread is open, even after `g`.
+3. **Unread messages and the newest one are open**, the others
+   collapsed. notmuch opens every message that matches the search: from
+   the inbox, every inbox message, even old read ones. Point goes to the
+   first open message. Messages in the trash or spam count only when the
+   whole thread is.
+4. **A list drops a thread as soon as it leaves the search.** After
+   archive (`a`), trash (`d`, `k d`) or spam (`k s`), notmuch is asked
+   which of the tagged threads still match the search, and the lines of
+   the others go, with no refresh. Point stays on the next thread. In
+   All Mail an archived thread still matches, so it stays; a trashed one
+   goes. Lists grouped by sender keep their order. Archiving or trashing
+   from a thread opened from a list removes its line too, after your
+   next key in the list. Other tag changes (`+`, `-`, marking read)
+   never drop lines; `g` refreshes as before.
+5. **Tags in a thread apply to the whole thread**, as Gmail labels a
+   conversation: `+`, `-` and the `k` menu tag every message; `a` and `x`
+   archive the whole thread (as `A` and `X` do). `*` still tags every
+   message.
 
-- **A Labels section on the hello screen** (`notmuch-hello-sections`):
-  the labels are your own.
-- **The current line** in the lists is the `hl-line` face, which other
-  packages use too. Mine is a faint blue:
-  `(set-face-attribute 'hl-line nil :inherit nil :background "#1c2b3d")`.
+Newest first in every list is a default of the main file
+(`notmuch-search-oldest-first`). Threading itself stays notmuch's (see
+"Known limits").
+
+To get a notmuch default back, after the package loads:
+
+| Behaviour | Undo |
+|---|---|
+| `d` | `(keymap-unset notmuch-search-mode-map "d")`, and the same in `notmuch-show-mode-map` |
+| Opening a thread (2, 3) | `(remove-hook 'notmuch-show-hook #'gm/bagatelle-notmuch-gmail-ux--open-thread)` |
+| Dropping lines (4) | `(advice-remove 'notmuch-search-tag #'gm/bagatelle-notmuch-gmail-ux--queue-search-tag)` and `(advice-remove 'notmuch-show-tag-all #'gm/bagatelle-notmuch-gmail-ux--queue-show-tag)` |
+| Thread tagging (5) | bind `a`, `x`, `+`, `-`, `k` in `notmuch-show-mode-map` back to `notmuch-show-archive-message-then-next-or-next-thread`, `notmuch-show-archive-message-then-next-or-exit`, `notmuch-show-add-tag`, `notmuch-show-remove-tag`, `notmuch-tag-jump` |
+| `k d` | set `notmuch-tagging-keys` in Customize |
 
 ## Files
 
 The package is one package, `bagatelle--notmuch-lieer-pandoc-openrouter`,
-in four Lisp files and a Lua filter:
+in five Lisp files and a Lua filter:
 
 | File | What it does |
 |---|---|
-| `bagatelle--notmuch-lieer-pandoc-openrouter.el` | The main file. Loads the two parts below, finds notmuch.el and checks its version, gives the defaults, `C-c m m`, `SPC` that never archives, sending, send and archive, the composer without hard wrap, olivetti. |
+| `bagatelle--notmuch-lieer-pandoc-openrouter.el` | The main file. Loads the three parts below, finds notmuch.el and checks its version, gives the defaults, `C-c m m`, `SPC` that never archives, sending, send and archive, the composer without hard wrap, olivetti. |
 | `bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el` | HTML mail as Markdown, with `bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.lua`: the pandoc conversion, the styling, safe links, part buttons only for attachments. |
 | `bagatelle--notmuch-lieer-pandoc-openrouter-by-sender.el` | Searches grouped by sender: the ` (by sender)` saved searches and the `S` key. |
+| `bagatelle--notmuch-lieer-pandoc-openrouter-gmail-ux.el` | Gmail-like threads: `d` trashes, opening a thread marks it read and opens unread and newest, tags in a thread cover the thread, lists drop what leaves them. |
 | `bagatelle--notmuch-lieer-pandoc-openrouter-scrub.el` | The fixture extractor, for bugs in the pandoc part. Loads the first time you run one of its commands. |
 
-The two parts also work alone, without the main file and without each
+The three parts also work alone, without the main file and without each
 other. Install the package as below, then require only the part you want:
 
 ```elisp
@@ -245,15 +312,18 @@ other. Install the package as below, then require only the part you want:
 (require 'bagatelle--notmuch-lieer-pandoc-openrouter-by-sender)
 ;; or
 (require 'bagatelle--notmuch-lieer-pandoc-openrouter-pandoc)
+;; or
+(require 'bagatelle--notmuch-lieer-pandoc-openrouter-gmail-ux)
 ```
 
 A part alone does not put notmuch.el on your `load-path`: do that
 yourself if notmuch.el is not already there. A part alone gives none of
 the defaults above; with the pandoc part alone, set
 `notmuch-multipart/alternative-discouraged` to `("text/plain")` yourself
-to always see the HTML part. Each file's options are in its own
+to always see the HTML part; with the Gmail-like part alone, `k d` keeps
+notmuch's `+deleted` unless you set `notmuch-tagging-keys`. Each file's options are in its own
 Customize group (`gm/bagatelle-notmuch-pandoc`,
-`gm/bagatelle-notmuch-by-sender`), which the main group
+`gm/bagatelle-notmuch-by-sender`, `gm/bagatelle-notmuch-gmail-ux`), which the main group
 (`gm/bagatelle-notmuch`) also lists.
 
 ## Sending mail
@@ -297,8 +367,11 @@ content (`bagatelle--notmuch-lieer-pandoc-openrouter-scrub.el`):
 
 - Images never show. Layout tables flatten to their cells.
 - Grouping by sender uses display names: two senders with one name merge.
-- notmuch groups threads by `References` and `In-Reply-To` only, so its
-  thread counts differ from Gmail's.
+- notmuch groups threads by `References` and `In-Reply-To` only; Gmail
+  also groups by subject. So a reply from a client that drops those
+  headers starts a new thread in notmuch, and thread counts differ from
+  Gmail's. notmuch has no option for this.
+- A list's unread shading of a thread you just read updates at `g`.
 
 ## Tests
 
@@ -306,7 +379,8 @@ The tests use only synthetic mail, in a temporary Maildir with its own
 notmuch config; they never touch your mail or the network. They need
 notmuch, pandoc and markdown-mode (found in `package-user-dir`); tests
 that need notmuch or pandoc are skipped without them. The tests of the
-two parts (`test/…-pandoc-test.el`, `test/…-by-sender-test.el`) load only
+three parts (`test/…-pandoc-test.el`, `test/…-by-sender-test.el`,
+`test/…-gmail-ux-test.el`) load only
 their own file, and each checks that its file loads alone in
 `emacs -Q --batch`. From the repo root:
 

@@ -33,15 +33,21 @@
 ;; - C-c C-c sends and archives the thread you reply to, as Gmail's
 ;;   "Send & archive"; C-c C-S-c only sends.
 ;; - SPC in a thread never archives.
+;; - Threads act like Gmail conversations: d trashes, opening a thread
+;;   marks it read and expands its unread and newest messages, tags in
+;;   a thread apply to the whole thread, and a list drops the threads
+;;   that archive, trash or spam take out of it.
 ;; - The hello screen, the tags and the colors look like Gmail's, and
 ;;   C-c m m opens notmuch.
 ;; - Mail goes out through lieer once you set
 ;;   `gm/bagatelle-notmuch-lieer-directory'.
 ;;
-;; The first two are in their own files, which also work alone:
-;; bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el and
-;; bagatelle--notmuch-lieer-pandoc-openrouter-by-sender.el.  This file
-;; loads both, finds notmuch.el and checks its version, and does the
+;; The first two and the Gmail-like threads are in their own files,
+;; which also work alone:
+;; bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el,
+;; bagatelle--notmuch-lieer-pandoc-openrouter-by-sender.el and
+;; bagatelle--notmuch-lieer-pandoc-openrouter-gmail-ux.el.  This file
+;; loads them, finds notmuch.el and checks its version, and does the
 ;; rest.
 ;;
 ;; Loading this file sets all of this up (hooks, advice, keys, option
@@ -55,13 +61,16 @@
   "Gmail in notmuch: HTML mail as Markdown, send and archive, by sender."
   :group 'mail)
 
-;; The four forms below load the two parts that also work alone, then
+;; The forms below load the three parts that also work alone, then
 ;; list the Customize group of each part in the group above.
 (require 'bagatelle--notmuch-lieer-pandoc-openrouter-pandoc)
 (require 'bagatelle--notmuch-lieer-pandoc-openrouter-by-sender)
+(require 'bagatelle--notmuch-lieer-pandoc-openrouter-gmail-ux)
 (custom-add-to-group 'gm/bagatelle-notmuch 'gm/bagatelle-notmuch-pandoc
                      'custom-group)
 (custom-add-to-group 'gm/bagatelle-notmuch 'gm/bagatelle-notmuch-by-sender
+                     'custom-group)
+(custom-add-to-group 'gm/bagatelle-notmuch 'gm/bagatelle-notmuch-gmail-ux
                      'custom-group)
 
 ;;; Finding notmuch.el
@@ -140,7 +149,9 @@ and not tag:promotions"
 The saved searches are Gmail's sidebar, in its order, with unread
 counts; three of them come a second time, grouped by sender.  A message
 with a plain and an HTML part shows the HTML one.  Searches list the
-newest thread first.  The tags Gmail hides are hidden.
+newest thread first.  The tags Gmail hides are hidden.  Delete in the
+k menu moves a thread to Gmail's Trash (the tag trash, which lieer
+syncs), not to the tag deleted, which lieer would push as a label.
 These are the values the author uses, so the package works as shown in
 README.md without more setup.  See `gm/bagatelle-notmuch--default' for
 how your own settings win."
@@ -172,6 +183,14 @@ how your own settings win."
        (:name "Forums (by sender)" :query ,(funcall by-sender forums)
               :count-query ,(funcall unread forums)))))
   (gm/bagatelle-notmuch--default 'notmuch-show-empty-saved-searches t)
+  ;; The defaults of notmuch, except Delete.
+  (gm/bagatelle-notmuch--default
+   'notmuch-tagging-keys
+   '(("a" notmuch-archive-tags "Archive")
+     ("u" notmuch-show-mark-read-tags "Mark read")
+     ("f" ("+flagged") "Flag")
+     ("s" ("+spam" "-inbox") "Mark as spam")
+     ("d" ("+trash" "-inbox") "Delete")))
   (gm/bagatelle-notmuch--default 'notmuch-search-oldest-first nil)
   (gm/bagatelle-notmuch--default 'notmuch-multipart/alternative-discouraged
                                  '("text/plain"))
