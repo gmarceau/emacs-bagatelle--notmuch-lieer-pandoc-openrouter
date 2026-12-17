@@ -128,28 +128,27 @@ This is my own setup:
 (use-package bagatelle--notmuch-lieer-pandoc-openrouter
   :vc (:url "https://github.com/gmarceau/emacs-bagatelle--notmuch-lieer-pandoc-openrouter"
        :rev :newest)
-  :demand t)
+  :demand t
+  :custom
+  ;; Send mail through lieer from this directory, the one `gmi init'
+  ;; made.  It has no default: the path names your own account.
+  (gm/bagatelle-notmuch-lieer-directory "/opt/mail/you.gmail")
+  :custom-face
+  ;; A faint blue current line in the lists.  hl-line is a shared face:
+  ;; it also colors hl-line-mode elsewhere (I use it only in notmuch).
+  (hl-line ((t :inherit nil :background "#1c2b3d"))))
 ```
 
-Then name your lieer directory (the one `gmi init` made; SETUP.md,
-step 5), in Customize or in your init file. It has no default because
-the path names your own account. Without it, everything works except
-sending.
-
-```elisp
-(setopt gm/bagatelle-notmuch-lieer-directory "/opt/mail/you.gmail")
-```
+Replace `/opt/mail/you.gmail` with your lieer directory (the one
+`gmi init` made; SETUP.md, step 5). Without it, everything works except
+sending. The `hl-line` face is not the package's: drop the
+`:custom-face` lines to keep your own current-line color.
 
 `C-c m m` now opens notmuch.
 
-Two more things in my setup are my own and not set by the package: a
+One more thing in my setup is my own and not set by the package: a
 Labels section on the hello screen (`notmuch-hello-sections`, with my
-labels), and the current line in the lists, which is the `hl-line` face
-that other packages use too. Mine is a faint blue:
-
-```elisp
-(set-face-attribute 'hl-line nil :inherit nil :background "#1c2b3d")
-```
+labels).
 
 If notmuch.el is not where Homebrew puts it and not on your `load-path`,
 set `gm/bagatelle-notmuch-notmuch-lisp-directory` before the package
