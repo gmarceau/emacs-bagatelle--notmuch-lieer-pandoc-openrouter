@@ -173,11 +173,6 @@ read; the forums message is spam."
 
 ;;;; Helpers
 
-(defun gm/bagatelle-notmuch-threads-test-wait ()
-  "Wait until the current buffer's notmuch process has finished."
-  (while (get-buffer-process (current-buffer))
-    (accept-process-output (get-buffer-process (current-buffer)) 0.1)))
-
 (defun gm/bagatelle-notmuch-threads-test-keys (keys)
   "Run KEYS through the command loop, as typed; make the shown buffer current."
   (execute-kbd-macro (kbd keys))
@@ -284,7 +279,7 @@ Entries with no unread messages stay; Drafts counts all its messages."
       (search-forward "All Mail")
       (widget-apply (widget-at (match-beginning 0)) :notify)
       (set-buffer (window-buffer (selected-window)))
-      (gm/bagatelle-notmuch-threads-test-wait)
+      (gm/bagatelle-notmuch-test-wait)
       (goto-char (point-min))
       ;; Branching (Dec 8), deep (Dec 7), social (Dec 3), promotions (Dec 2);
       ;; forums@ is spam, so not in All Mail.
@@ -310,7 +305,7 @@ stop on it."
     (require 'notmuch)
     ;; Two threads: branching (newer, first line) then deep.
     (notmuch-search "tag:inbox and (tag:personal or tag:updates)")
-    (gm/bagatelle-notmuch-threads-test-wait)
+    (gm/bagatelle-notmuch-test-wait)
     (goto-char (point-min))
     (should (= 2 (cl-loop while (notmuch-search-find-thread-id)
                           count t do (forward-line 1))))
@@ -356,7 +351,7 @@ stop on it."
   (gm/bagatelle-notmuch-test-with-notmuch (gm/bagatelle-notmuch-threads-test-messages)
     (require 'notmuch)
     (notmuch-tree "subject:Branching")
-    (gm/bagatelle-notmuch-threads-test-wait)
+    (gm/bagatelle-notmuch-test-wait)
     (goto-char (point-min))
     (let ((ids nil))
       (while (notmuch-tree-get-message-id)

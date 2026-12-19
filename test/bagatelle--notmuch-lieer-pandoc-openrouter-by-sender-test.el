@@ -26,11 +26,6 @@
 
 ;;;; Helpers
 
-(defun gm/bagatelle-notmuch-by-sender-test-wait ()
-  "Wait until the current buffer's notmuch process has finished."
-  (while (get-buffer-process (current-buffer))
-    (accept-process-output (get-buffer-process (current-buffer)) 0.1)))
-
 (defun gm/bagatelle-notmuch-by-sender-test-keys (keys)
   "Run KEYS through the command loop, as typed; make the shown buffer current."
   (execute-kbd-macro (kbd keys))
@@ -95,11 +90,11 @@ The plain search of the same threads stays in date order."
   (skip-unless gm/bagatelle-notmuch-test-notmuch-lisp-directory)
   (gm/bagatelle-notmuch-by-sender-test-with-by-sender
     (notmuch-search "tag:test")
-    (gm/bagatelle-notmuch-by-sender-test-wait)
+    (gm/bagatelle-notmuch-test-wait)
     (should (equal (gm/bagatelle-notmuch-by-sender-test-subjects)
                    '("a2" "z2" "b1" "a1" "z1")))
     (notmuch-search "(tag:test)")
-    (gm/bagatelle-notmuch-by-sender-test-wait)
+    (gm/bagatelle-notmuch-test-wait)
     (should (equal (gm/bagatelle-notmuch-by-sender-test-subjects)
                    '("a2" "a1" "b1" "z2" "z1")))
     (goto-char (point-max))
@@ -110,7 +105,7 @@ The plain search of the same threads stays in date order."
   (skip-unless gm/bagatelle-notmuch-test-notmuch-lisp-directory)
   (gm/bagatelle-notmuch-by-sender-test-with-by-sender
     (notmuch-search "(tag:test)")
-    (gm/bagatelle-notmuch-by-sender-test-wait)
+    (gm/bagatelle-notmuch-test-wait)
     (goto-char (point-min))
     (forward-line 2)
     (should (equal (plist-get (get-text-property (point) 'notmuch-search-result)
@@ -118,7 +113,7 @@ The plain search of the same threads stays in date order."
                    "b1"))
     (let ((buffer (current-buffer)))
       (notmuch-refresh-this-buffer)
-      (gm/bagatelle-notmuch-by-sender-test-wait)
+      (gm/bagatelle-notmuch-test-wait)
       (should (eq (current-buffer) buffer))
       (should (equal (gm/bagatelle-notmuch-by-sender-test-subjects)
                      '("a2" "a1" "b1" "z2" "z1")))
@@ -134,24 +129,24 @@ The choice survives a refresh, and point stays on its thread."
     (should (eq (keymap-lookup notmuch-search-mode-map "S")
                 #'gm/bagatelle-notmuch-by-sender-toggle))
     (notmuch-search "tag:test")
-    (gm/bagatelle-notmuch-by-sender-test-wait)
+    (gm/bagatelle-notmuch-test-wait)
     (should (equal (gm/bagatelle-notmuch-by-sender-test-subjects) '("a2" "z2" "b1" "a1" "z1")))
     ;; Plain, in date order: on.  Point goes to b1 first.
     (goto-char (point-min))
     (forward-line 2)
     (gm/bagatelle-notmuch-by-sender-test-keys "S")
-    (gm/bagatelle-notmuch-by-sender-test-wait)
+    (gm/bagatelle-notmuch-test-wait)
     (should (equal (gm/bagatelle-notmuch-by-sender-test-subjects) '("a2" "a1" "b1" "z2" "z1")))
     (should (equal (plist-get (get-text-property (point) 'notmuch-search-result)
                               :subject)
                    "b1"))
     ;; The refresh keys keep the choice.
     (notmuch-refresh-this-buffer)
-    (gm/bagatelle-notmuch-by-sender-test-wait)
+    (gm/bagatelle-notmuch-test-wait)
     (should (equal (gm/bagatelle-notmuch-by-sender-test-subjects) '("a2" "a1" "b1" "z2" "z1")))
     ;; Off again.
     (gm/bagatelle-notmuch-by-sender-test-keys "S")
-    (gm/bagatelle-notmuch-by-sender-test-wait)
+    (gm/bagatelle-notmuch-test-wait)
     (should (equal (gm/bagatelle-notmuch-by-sender-test-subjects) '("a2" "z2" "b1" "a1" "z1")))))
 
 (ert-deftest gm/bagatelle-notmuch-by-sender-s-toggles-off ()
@@ -159,13 +154,13 @@ The choice survives a refresh, and point stays on its thread."
   (skip-unless gm/bagatelle-notmuch-test-notmuch-lisp-directory)
   (gm/bagatelle-notmuch-by-sender-test-with-by-sender
     (notmuch-search "(tag:test)")
-    (gm/bagatelle-notmuch-by-sender-test-wait)
+    (gm/bagatelle-notmuch-test-wait)
     (should (equal (gm/bagatelle-notmuch-by-sender-test-subjects) '("a2" "a1" "b1" "z2" "z1")))
     (gm/bagatelle-notmuch-by-sender-test-keys "S")
-    (gm/bagatelle-notmuch-by-sender-test-wait)
+    (gm/bagatelle-notmuch-test-wait)
     (should (equal (gm/bagatelle-notmuch-by-sender-test-subjects) '("a2" "z2" "b1" "a1" "z1")))
     (notmuch-refresh-this-buffer)
-    (gm/bagatelle-notmuch-by-sender-test-wait)
+    (gm/bagatelle-notmuch-test-wait)
     (should (equal (gm/bagatelle-notmuch-by-sender-test-subjects) '("a2" "z2" "b1" "a1" "z1")))))
 
 (ert-deftest gm/bagatelle-notmuch-by-sender-empty-search ()
@@ -175,7 +170,7 @@ The choice survives a refresh, and point stays on its thread."
     (let ((notmuch-saved-searches
            '((:name "None (by sender)" :query "(tag:nothing)"))))
       (notmuch-search "(tag:nothing)")
-      (gm/bagatelle-notmuch-by-sender-test-wait)
+      (gm/bagatelle-notmuch-test-wait)
       (should (equal (gm/bagatelle-notmuch-by-sender-test-subjects) nil))
       (should (save-excursion (goto-char (point-min))
                               (search-forward "End of search results." nil t))))))

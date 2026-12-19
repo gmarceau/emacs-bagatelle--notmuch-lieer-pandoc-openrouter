@@ -223,6 +223,26 @@ Signal an error, with the output, if it exits non-zero."
                (string-join args " ") status (buffer-string)))
       (buffer-string))))
 
+(defconst gm/bagatelle-notmuch-test-wait-seconds 30
+  "How long `gm/bagatelle-notmuch-test-wait' waits before it fails the test.")
+
+(defun gm/bagatelle-notmuch-test-wait ()
+  "Wait until the current buffer's notmuch process has finished.
+The buffer keeps its process until the process sentinel runs.  Wait on
+every process, not only that one: once a process has exited,
+`accept-process-output' given that process returns at once without
+running its sentinel, so such a loop spins forever when the exit lands
+between two calls (it does on a loaded machine).  Signal an error after
+`gm/bagatelle-notmuch-test-wait-seconds' so a stuck wait fails the test."
+  (let ((deadline (+ (float-time) gm/bagatelle-notmuch-test-wait-seconds)))
+    (while (get-buffer-process (current-buffer))
+      (when (> (float-time) deadline)
+        (let ((process (get-buffer-process (current-buffer))))
+          (error "Waited %ss for %S in %s; its status is %S"
+                 gm/bagatelle-notmuch-test-wait-seconds process (buffer-name)
+                 (process-status process))))
+      (accept-process-output nil 0.1))))
+
 (defmacro gm/bagatelle-notmuch-test-with-notmuch (messages &rest body)
   "Run BODY with notmuch indexing a fresh Maildir of MESSAGES.
 MESSAGES is evaluated; see `gm/bagatelle-notmuch-test-build-maildir'.

@@ -76,11 +76,6 @@ x1 is from Zed, x2 from Amy, so grouping by sender reverses date order."
 
 ;;;; Helpers
 
-(defun gm/bagatelle-notmuch-gmail-ux-test-wait ()
-  "Wait until the current buffer's notmuch process has finished."
-  (while (get-buffer-process (current-buffer))
-    (accept-process-output (get-buffer-process (current-buffer)) 0.1)))
-
 (defun gm/bagatelle-notmuch-gmail-ux-test-keys (keys)
   "Run KEYS through the command loop, as typed; make the shown buffer current."
   (execute-kbd-macro (kbd keys))
@@ -99,7 +94,7 @@ x1 is from Zed, x2 from Amy, so grouping by sender reverses date order."
 Excluded threads (trash, spam) are hidden, as from the hello screen."
   (notmuch-search query nil t)
   (set-buffer (window-buffer (selected-window)))
-  (gm/bagatelle-notmuch-gmail-ux-test-wait)
+  (gm/bagatelle-notmuch-test-wait)
   (goto-char (point-min)))
 
 (defun gm/bagatelle-notmuch-gmail-ux-test-lines ()
@@ -221,7 +216,7 @@ Both drop the line.  Nothing gets the tag deleted."
     (require 'notmuch)
     (gm/bagatelle-notmuch-gmail-ux-test-search "tag:inbox")
     (gm/bagatelle-notmuch-gmail-ux-test-keys "S")
-    (gm/bagatelle-notmuch-gmail-ux-test-wait)
+    (gm/bagatelle-notmuch-test-wait)
     (goto-char (point-min))
     ;; Alice (a b c), Amy (x2), Bob (y), Zed (x1).
     (should (equal (gm/bagatelle-notmuch-gmail-ux-test-lines)
