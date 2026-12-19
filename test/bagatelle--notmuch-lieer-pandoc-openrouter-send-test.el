@@ -33,6 +33,10 @@
 (defvar sendmail-program)
 (defvar browse-url-browser-function)
 (defvar browse-url-handlers)
+(defvar gm/bagatelle-notmuch-pandoc-send-html)
+(defvar gm/bagatelle-notmuch-pandoc--html-this-send)
+(defvar gm/bagatelle-notmuch-pandoc--html-this-mime)
+(defvar mail-header-separator)
 (defvar shr-width)
 (defvar shr-use-fonts)
 
@@ -83,6 +87,9 @@ yes and pushes its prompt onto `gm/bagatelle-notmuch-send-test-prompts'."
              (let ((sendmail-program ,stub)
                    ;; gmi ignores -f; message.el takes it from here.
                    (user-mail-address "test@example.com")
+                   ;; Without pandoc, the other tests send plain text.
+                   (gm/bagatelle-notmuch-pandoc-send-html
+                    (and (executable-find "pandoc") t))
                    (gm/bagatelle-notmuch-send-test-prompts nil))
                (cl-letf (((symbol-function 'y-or-n-p)
                           (lambda (prompt &rest _)
@@ -467,5 +474,377 @@ gets replied."
                                    (gm/bagatelle-notmuch-send-test-reply-with-key
                                     "C-c C-c")))))
     (should (equal (length (gm/bagatelle-notmuch-send-test-ids "tag:inbox")) 4))))
+
+;;;; 9. Markdown as HTML
+
+(declare-function mm-dissect-buffer "mm-decode")
+(declare-function mm-get-part "mm-decode")
+(declare-function mm-handle-media-type "mm-decode")
+(declare-function mm-handle-filename "mm-decode")
+(declare-function mml-attach-file "mml")
+(defun gm/bagatelle-notmuch-send-test-parts (mail)
+  "Return the MIME structure of the message MAIL, a string.
+A part is (TYPE FILENAME TEXT), TEXT decoded as UTF-8.  A multipart is
+\(TYPE PART...)."
+  (require 'mm-decode)
+  (with-temp-buffer
+    (insert mail)
+    (cl-labels ((walk (handle)
+                  (if (stringp (car handle))
+                      (cons (car handle) (mapcar #'walk (cdr handle)))
+                    (list (mm-handle-media-type handle)
+                          (mm-handle-filename handle)
+                          (decode-coding-string (mm-get-part handle) 'utf-8)))))
+      (walk (mm-dissect-buffer t t)))))
+
+(defun gm/bagatelle-notmuch-send-test-send-body (dir body &optional before-send)
+  "Write a new message with BODY, call BEFORE-SEND, send it.
+Return the MIME structure that went to the stub in DIR (see
+`gm/bagatelle-notmuch-send-test-parts')."
+  (notmuch-mua-mail "bob@example.com" "Lunch")
+  (message-goto-body)
+  (insert body)
+  (when before-send (funcall before-send))
+  (notmuch-mua-send-and-exit)
+  (gm/bagatelle-notmuch-send-test-parts
+   (gm/bagatelle-notmuch-send-test-file dir "stdin")))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-gets-an-html-part ()
+  "A message goes out as multipart/alternative: the text as written,
+then pandoc's HTML of it.  The composer keeps the text, with no MML."
+  (skip-unless (executable-find "pandoc"))
+  (gm/bagatelle-notmuch-send-test-with-stub (dir "")
+    (let ((body "Hello **Bob**,\nsee [the menu](https://example.com/menu).\n\n- soup\n- bread\n"))
+      (pcase (gm/bagatelle-notmuch-send-test-send-body dir body)
+        (`("multipart/alternative" ("text/plain" nil ,plain) ("text/html" nil ,html))
+         (should (equal plain body))
+         (should (string-search "Hello <strong>Bob</strong>,<br />" html))
+         (should (string-search "<a href=\"https://example.com/menu\">the menu</a>" html))
+         (should (string-search "<li>soup</li>" html)))
+        (parts (ert-fail (list "Unexpected MIME structure" parts))))
+      (let ((sent (seq-find (lambda (b) (string-prefix-p "*sent" (buffer-name b)))
+                            (buffer-list))))
+        (with-current-buffer sent
+          (message-goto-body)
+          (should (equal (buffer-substring-no-properties (point) (point-max))
+                         body)))))))
+
+(ert-deftest gm/bagatelle-notmuch-send-plain-only-when-turned-off ()
+  "With `gm/bagatelle-notmuch-pandoc-plain-mode' on, or the option off,
+the message is one text/plain part, as before."
+  (gm/bagatelle-notmuch-send-test-with-stub (dir "")
+    (dolist (turn-off (list (lambda () (gm/bagatelle-notmuch-pandoc-plain-mode 1))
+                            (lambda () (setq-local gm/bagatelle-notmuch-pandoc-send-html
+                                                   nil))))
+      (let ((stdin nil))
+        (let ((gm/bagatelle-notmuch-pandoc-send-html t))
+          (notmuch-mua-mail "bob@example.com" "Lunch")
+          (message-goto-body)
+          (insert "Hello **Bob**.\n")
+          (funcall turn-off)
+          (notmuch-mua-send-and-exit)
+          (setq stdin (gm/bagatelle-notmuch-send-test-file dir "stdin")))
+        (should-not (string-match-p "multipart\\|text/html\\|<#" stdin))
+        (should (string-search "\n\nHello **Bob**.\n" stdin))))))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-keeps-the-attachment ()
+  "An attachment follows the text and HTML in multipart/mixed."
+  (skip-unless (executable-find "pandoc"))
+  (gm/bagatelle-notmuch-send-test-with-stub (dir "")
+    (let ((file (expand-file-name "notes.txt" dir)))
+      (write-region "attached-content\n" nil file nil 'silent)
+      (pcase (gm/bagatelle-notmuch-send-test-send-body
+              dir "See *the notes*.\n"
+              (lambda ()
+                (goto-char (point-max))
+                (mml-attach-file file "text/plain" nil "attachment")))
+        (`("multipart/mixed"
+           ("multipart/alternative" ("text/plain" nil ,plain) ("text/html" nil ,html))
+           ("text/plain" "notes.txt" ,attached))
+         (should (equal plain "See *the notes*.\n"))
+         (should (string-search "<em>the notes</em>" html))
+         (should (equal attached "attached-content\n")))
+        (parts (ert-fail (list "Unexpected MIME structure" parts)))))))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-quotes-and-signature ()
+  "Quoted lines become a styled blockquote, the line after them stays
+outside it, the signature is Markdown like the rest, and raw HTML stays
+text."
+  (skip-unless (executable-find "pandoc"))
+  (gm/bagatelle-notmuch-send-test-with-stub (dir "")
+    (let ((body (concat "Alice wrote:\n> Shall we\n> have <b>lunch</b>?\n"
+                        "Yes, noon.\n\n-- \nGuillaume\n*emphasis*\n")))
+      (pcase (gm/bagatelle-notmuch-send-test-send-body dir body)
+        (`("multipart/alternative" ("text/plain" nil ,plain) ("text/html" nil ,html))
+         (should (equal plain body))
+         (should (string-match-p
+                  (concat "<blockquote style=\"[^\"]*border-left[^\"]*\">\n"
+                          "<p>Shall we<br />\nhave &lt;b&gt;lunch&lt;/b&gt;\\?</p>\n"
+                          "</blockquote>\n<p>Yes, noon.</p>")
+                  html))
+         (should (string-suffix-p
+                  "<p>--<br />\nGuillaume<br />\n<em>emphasis</em></p>\n" html)))
+        (parts (ert-fail (list "Unexpected MIME structure" parts)))))))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-failed-send-keeps-the-text ()
+  "A send that fails leaves the composer with the text as written."
+  (skip-unless (executable-find "pandoc"))
+  (gm/bagatelle-notmuch-send-test-with-stub (nil "exit 1")
+    (notmuch-mua-mail "bob@example.com" "Lunch")
+    (message-goto-body)
+    (insert "Hello **Bob**.\n")
+    (should-error (notmuch-mua-send-and-exit))
+    (message-goto-body)
+    (should (equal (buffer-substring-no-properties (point) (point-max))
+                   "Hello **Bob**.\n"))))
+
+(declare-function mml-preview "mml")
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-preview-shows-the-html ()
+  "`mml-preview' (C-c C-m P) shows the HTML part that will go out."
+  (skip-unless (executable-find "pandoc"))
+  (gm/bagatelle-notmuch-send-test-with-stub (nil "")
+    (notmuch-mua-mail "bob@example.com" "Lunch")
+    (message-goto-body)
+    (insert "Hi **Bob**.\n")
+    (mml-preview t)
+    (let ((preview (seq-find (lambda (b) (string-search "preview" (buffer-name b)))
+                             (buffer-list))))
+      (should preview)
+      (with-current-buffer preview
+        (should (string-search "<p>Hi <strong>Bob</strong>.</p>" (buffer-string)))))))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-hash-text-is-not-a-tag ()
+  "Text such as <#general> is text, not an MML tag: the whole body gets
+its HTML, in one alternative."
+  (skip-unless (executable-find "pandoc"))
+  (gm/bagatelle-notmuch-send-test-with-stub (dir "")
+    (let ((body "Join <#general> on Slack, **please**.\nThanks\n"))
+      (pcase (gm/bagatelle-notmuch-send-test-send-body dir body)
+        (`("multipart/alternative" ("text/plain" nil ,plain) ("text/html" nil ,html))
+         (should (equal plain body))
+         (should (string-search "Join &lt;#general&gt; on Slack, <strong>please</strong>.<br />\nThanks"
+                                html)))
+        (parts (ert-fail (list "Unexpected MIME structure" parts)))))))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-fenced-code-keeps-its-lines ()
+  "A `>' line in a fenced code block is code: no line is added after it."
+  (skip-unless (executable-find "pandoc"))
+  (should (string-search
+           "<pre><code>&gt; not a quote\nstill code</code></pre>"
+           (gm/bagatelle-notmuch-pandoc-markdown-to-html
+            "```\n> not a quote\nstill code\n```\n"))))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-inline-triple-backticks-are-not-a-fence ()
+  "```js x``` on its own line is inline code: a quote after it still ends
+before your answer."
+  (skip-unless (executable-find "pandoc"))
+  (should (string-search
+           "<p><code>js inline</code></p>\n<blockquote style=\"margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex\">\n<p>q</p>\n</blockquote>\n<p>my answer</p>"
+           (gm/bagatelle-notmuch-pandoc-markdown-to-html
+            "```js inline```\n> q\nmy answer\n"))))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-fence-closes-only-with-its-own-kind ()
+  "~~~ inside a ``` block is code, and does not close it."
+  (skip-unless (executable-find "pandoc"))
+  (should (string-search
+           "<pre><code>code\n~~~\n&gt; not a quote\nstill code</code></pre>"
+           (gm/bagatelle-notmuch-pandoc-markdown-to-html
+            "```\ncode\n~~~\n> not a quote\nstill code\n```\n"))))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-image-stops-the-send ()
+  "An image stops the send with an error that names it: nothing goes to
+gmi, no local file is read, and the composer keeps the text."
+  (skip-unless (executable-find "pandoc"))
+  (gm/bagatelle-notmuch-send-test-with-stub (dir "")
+    (let* ((secret (expand-file-name "secret.png" dir))
+           (body (format "Look: ![logo](%s)\n" secret)))
+      (write-region "not-a-real-png\n" nil secret nil 'silent)
+      (notmuch-mua-mail "bob@example.com" "Lunch")
+      (message-goto-body)
+      (insert body)
+      (let ((message (error-message-string
+                      (should-error (notmuch-mua-send-and-exit)))))
+        (should (string-search (format "image in a message you send is refused: ![...](%s)"
+                                       secret)
+                               message))
+        (should (string-search "C-c C-x h" message))
+        (should-not (string-search "traceback" message)))
+      (should-not (gm/bagatelle-notmuch-send-test-file dir "stdin"))
+      (message-goto-body)
+      (should (equal (buffer-substring-no-properties (point) (point-max)) body))
+      ;; Plain text only still sends it, as written.
+      (gm/bagatelle-notmuch-pandoc-plain-mode 1)
+      (notmuch-mua-send-and-exit)
+      (should (string-search body (gm/bagatelle-notmuch-send-test-file dir "stdin"))))))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-indented-line-after-a-quote ()
+  "A line indented 4 spaces (or a tab) after a quote is outside the
+quote; Markdown reads it as code."
+  (skip-unless (executable-find "pandoc"))
+  (dolist (text '("> a\n    answer\n" "> a\n\tanswer\n"))
+    (should (string-match-p
+             "<p>a</p>\n</blockquote>\n<pre><code>answer</code></pre>\n\\'"
+             (gm/bagatelle-notmuch-pandoc-markdown-to-html text)))))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-deep-quote-then-text-is-refused ()
+  "A `>' line indented 4 spaces or more (nested list item, `10.' item,
+tab, indented code) with text right after it is an error; with a blank
+line after it, it converts."
+  (skip-unless (executable-find "pandoc"))
+  (dolist (text '("- a\n    - b\n      > quoted\n      reply\n"
+                  "10. item\n    > quoted\n    reply\n"
+                  "- a\n\t> quoted\n\treply\n"
+                  "    > quoted\n    still code\n"))
+    (should (string-search
+             "A quoted line (>) indented 4 spaces or more, with text right after it: \"> quoted\""
+             (error-message-string
+              (should-error (gm/bagatelle-notmuch-pandoc-markdown-to-html text))))))
+  (should (string-search
+           "<p>quoted</p>\n</blockquote>\n<p>reply</p>"
+           (gm/bagatelle-notmuch-pandoc-markdown-to-html
+            "- a\n    - b\n      > quoted\n\n      reply\n"))))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-text-after-attachment-is-refused ()
+  "Text after an attachment stops the send: it would get no HTML version.
+Nothing goes to gmi, and the composer keeps the text."
+  (skip-unless (executable-find "pandoc"))
+  (gm/bagatelle-notmuch-send-test-with-stub (dir "")
+    (let ((file (expand-file-name "notes.txt" dir)))
+      (write-region "attached-content\n" nil file nil 'silent)
+      (notmuch-mua-mail "bob@example.com" "Lunch")
+      (message-goto-body)
+      (insert "See the notes.\n")
+      (mml-attach-file file "text/plain" nil "attachment")
+      (insert "And **one more thing**.\n")
+      (let ((body (lambda () (message-goto-body)
+                    (buffer-substring-no-properties (point) (point-max))))
+            before)
+        (setq before (funcall body))
+        (should (string-search
+                 "Text after an attachment would get no HTML version: \"And **one more thing**.\""
+                 (error-message-string (should-error (notmuch-mua-send-and-exit)))))
+        (should-not (gm/bagatelle-notmuch-send-test-file dir "stdin"))
+        ;; message.el adds Date and Message-ID to the headers; the body
+        ;; stays as written.
+        (should (equal (funcall body) before))))))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-dashes-under-text-are-refused ()
+  "A -- line right under text (a sign-off) is an error: it would make a
+heading.  With a blank line above, or at the start, it converts."
+  (skip-unless (executable-find "pandoc"))
+  (dolist (text '("Thanks\n--\nBob\n" "Thanks\n-- \nBob\n"))
+    (should (string-search
+             "A -- line right under \"Thanks\" would make that line a heading"
+             (error-message-string
+              (should-error (gm/bagatelle-notmuch-pandoc-markdown-to-html text))))))
+  (should (equal (gm/bagatelle-notmuch-pandoc-markdown-to-html "Thanks\n\n-- \nBob\n")
+                 "<p>Thanks</p>\n<p>--<br />\nBob</p>\n"))
+  (should (equal (gm/bagatelle-notmuch-pandoc-markdown-to-html "--\nBob\n")
+                 "<p>--<br />\nBob</p>\n")))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-own-mml-structure-stays ()
+  "A body that starts with its own <#secure>, <#multipart> or <#part> tag
+is parsed by mml as it was: no HTML part is added."
+  (require 'mml)
+  (dolist (body '("<#secure method=pgpmime mode=sign>\nHi **x**\n"
+                  "<#multipart type=mixed>\n<#part type=text/plain>\nHi **x**\n<#/multipart>\n"
+                  "<#part type=text/plain>\nHi **x**\n<#/part>\n"))
+    (with-temp-buffer
+      (insert body)
+      (let ((plain (let ((gm/bagatelle-notmuch-pandoc--html-this-mime nil))
+                     (mml-parse)))
+            (with-html (let ((gm/bagatelle-notmuch-pandoc--html-this-mime t))
+                         (mml-parse))))
+        (should (equal with-html plain))))))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-forwarded-message-stays ()
+  "A forwarded message in the body keeps its own text: only the text
+above it gets an HTML part."
+  (skip-unless (executable-find "pandoc"))
+  (require 'message)
+  (with-temp-buffer
+    (insert "To: bob@example.com\nSubject: Fwd\n" mail-header-separator "\n"
+            "See **below**\n<#mml type=message/rfc822 disposition=inline>\n"
+            "From: a@example.com\nSubject: x\n\nforwarded **body**\n<#/mml>\n")
+    (let ((gm/bagatelle-notmuch-pandoc--html-this-send t))
+      (message-encode-message-body))
+    (let ((mail (buffer-string)))
+      (should (string-search "<strong>below</strong>" mail))
+      (should (string-search "forwarded **body**" mail))
+      (should (= 1 (how-many "^Content-Type: text/html" (point-min) (point-max)))))))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-signature-is-markdown ()
+  "The signature is Markdown like the rest: its lines stay lines, a URL
+is a link, and `-- ' shows as `--'."
+  (skip-unless (executable-find "pandoc"))
+  (should (string-suffix-p
+           "<p>Hello</p>\n<p>--<br />\nG<br />\n<a href=\"https://example.com\">https://example.com</a></p>\n"
+           (gm/bagatelle-notmuch-pandoc-markdown-to-html
+            "Hello\n\n-- \nG\nhttps://example.com\n"))))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-quote-ends-in-any-context ()
+  "pandoc decides what is code: a `>' line in indented code or a Python
+session stays code with no added line, nested quotes end one level at a
+time, and the quote-ending line never shows."
+  (skip-unless (executable-find "pandoc"))
+  (dolist (case '(("    > indented code\n\n    still code\n"
+                   . "<pre><code>&gt; indented code\n\nstill code</code></pre>\n")
+                  ("```\n>>> x = 1\nresult\n```\n"
+                   . "<pre><code>&gt;&gt;&gt; x = 1\nresult</code></pre>\n")
+                  ("<div>\n> x\nfoo\n</div>\n"
+                   . "<p>&lt;div&gt;<br />\n&gt; x<br />\nfoo<br />\n&lt;/div&gt;</p>\n")))
+    (should (equal (gm/bagatelle-notmuch-pandoc-markdown-to-html (car case))
+                   (cdr case))))
+  (let ((html (gm/bagatelle-notmuch-pandoc-markdown-to-html
+               "> q1\n> > deeper\n> back\nmy answer\n- item\n  > in item\n  after\n")))
+    (should-not (string-search "endquote" html))
+    (should (string-match-p
+             (concat "<p>deeper</p>\n</blockquote>\n<p>back</p>\n</blockquote>\n"
+                     "<p>my answer</p>")
+             html))
+    (should (string-search "<p>in item</p>\n</blockquote>\nafter</li>" html))))
+
+(ert-deftest gm/bagatelle-notmuch-send-markdown-pandoc-failure-stops-the-send ()
+  "If pandoc cannot run, the send stops with an error, nothing goes to
+gmi, and the composer keeps the text."
+  (gm/bagatelle-notmuch-send-test-with-stub (dir "")
+    (let ((gm/bagatelle-notmuch-pandoc-send-html t))
+      (notmuch-mua-mail "bob@example.com" "Lunch")
+      (message-goto-body)
+      (insert "Hello **Bob**.\n")
+      (let ((exec-path nil))
+        (should-error (notmuch-mua-send-and-exit)))
+      (should-not (gm/bagatelle-notmuch-send-test-file dir "stdin"))
+      (message-goto-body)
+      (should (equal (buffer-substring-no-properties (point) (point-max))
+                     "Hello **Bob**.\n")))))
+
+(ert-deftest gm/bagatelle-notmuch-send-plain-key-toggles-plain-mode ()
+  "C-c C-x h in the notmuch composer turns plain mode on, then off."
+  (gm/bagatelle-notmuch-send-test-with-stub (nil "")
+    (notmuch-mua-mail "bob@example.com" "Lunch")
+    (should-not gm/bagatelle-notmuch-pandoc-plain-mode)
+    (call-interactively (keymap-lookup nil "C-c C-x h"))
+    (should gm/bagatelle-notmuch-pandoc-plain-mode)
+    (call-interactively (keymap-lookup nil "C-c C-x h"))
+    (should-not gm/bagatelle-notmuch-pandoc-plain-mode)))
+
+(declare-function message-mail "message")
+(declare-function message-send-and-exit "message")
+
+(ert-deftest gm/bagatelle-notmuch-send-other-composers-stay-plain ()
+  "A message from plain message-mode (Gnus, report-emacs-bug) gets no
+HTML part."
+  (gm/bagatelle-notmuch-send-test-with-stub (dir "")
+    (let ((gm/bagatelle-notmuch-pandoc-send-html t))
+      (message-mail "bob@example.com" "Lunch")
+      (should-not (derived-mode-p 'notmuch-message-mode))
+      (message-goto-body)
+      (insert "Hello **Bob**.\n")
+      (message-send-and-exit)
+      (let ((stdin (gm/bagatelle-notmuch-send-test-file dir "stdin")))
+        (should (string-search "\n\nHello **Bob**.\n" stdin))
+        (should-not (string-match-p "multipart\\|text/html" stdin))))))
 
 ;;; bagatelle--notmuch-lieer-pandoc-openrouter-send-test.el ends here

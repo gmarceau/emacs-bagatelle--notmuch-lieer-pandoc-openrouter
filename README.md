@@ -5,7 +5,7 @@ someone else's tune. This repo is one: my own tuning of, and glue between,
 the tools in its name. [notmuch](https://notmuchmail.org/) reads and
 searches the mail, [lieer](https://github.com/gauteh/lieer) syncs it with
 Gmail and sends it, and [pandoc](https://pandoc.org/) turns HTML mail into
-Markdown. [OpenRouter](https://openrouter.ai/) is planned and not written
+Markdown, and the Markdown you write into HTML. [OpenRouter](https://openrouter.ai/) is planned and not written
 yet. It is not the official repo of any of them, and it does not
 re-implement them. The part after `--` names the tools it touches.
 
@@ -21,7 +21,8 @@ re-implement them. The part after `--` names the tools it touches.
   labels become notmuch tags, and tag changes go back to Gmail as label
   changes. It also sends mail through Gmail.
 - [pandoc](https://pandoc.org/) converts documents from one format to
-  another. Here it turns the HTML of a message into Markdown.
+  another. Here it turns the HTML of a message into Markdown, and the
+  text you send into HTML.
 - [OpenRouter](https://openrouter.ai/) gives one API for many language
   models. It is planned and not here yet: nothing in this repo calls it.
 
@@ -58,6 +59,12 @@ How the tools work together, with Gmail on the other end.
   `C-c C-S-c` only sends. Nothing is archived if the send fails. The
   composer does not hard-wrap: each paragraph goes out as one line, and
   Gmail wraps it when it shows it.
+- **Sending: your Markdown as HTML.** The text you write is read as
+  Markdown, and pandoc makes an HTML version of it. The message goes out
+  with both: your text exactly as typed, for notmuch and plain-text
+  readers, and the HTML, which Gmail shows. `**bold**`, lists and links
+  show in Gmail as such; quoted `>` lines show as a quote. `C-c C-x h`
+  sends one message as plain text only. See "Sending mail" below.
 - **Threads: Gmail's conversations.** A list drops a thread as soon as
   you archive, trash or spam it, with no refresh. `d` moves a thread to
   Gmail's Trash (lieer syncs the tag `trash`; notmuch's own Delete adds
@@ -169,6 +176,7 @@ loads (in your Customize file, or with use-package `:init`).
 | link in a thread | `RET`, `mouse-2` | `gm/bagatelle-notmuch-pandoc-follow-link` |
 | composer | `C-c C-c` | `gm/bagatelle-notmuch-send-and-archive` |
 | composer | `C-c C-S-c` | `notmuch-mua-send-and-exit` (send only; GUI Emacs only) |
+| composer | `C-c C-x h` | `gm/bagatelle-notmuch-pandoc-plain-mode` (this message without HTML) |
 | notmuch-show buffer | – | `M-x gm/bagatelle-notmuch-scrub-message` |
 | anywhere | – | `M-x gm/bagatelle-notmuch-scrub-file`, `M-x gm/bagatelle-notmuch-scrub-render-file` |
 
@@ -187,6 +195,7 @@ loads (in your Customize file, or with use-package `:init`).
 | `gm/bagatelle-notmuch-gmail-ux-trash-tags` | `("+trash" "-inbox")` | What `d` does to a thread |
 | `gm/bagatelle-notmuch-by-sender-suffix` | `" (by sender)"` | End of the name of a saved search grouped by sender |
 | `gm/bagatelle-notmuch-pandoc-link-prefixes` | http, https, mailto | The only links that open |
+| `gm/bagatelle-notmuch-pandoc-send-html` | `t` | Send each message with an HTML part made from its Markdown; `nil` sends plain text only |
 | `gm/bagatelle-notmuch-scrub-directory` | `nil` (current directory) | Where the scrub commands offer to write |
 
 To group one of your own saved searches by sender, end its name in
@@ -299,12 +308,12 @@ To get a notmuch default back, after the package loads:
 ## Files
 
 The package is one package, `bagatelle--notmuch-lieer-pandoc-openrouter`,
-in five Lisp files and a Lua filter:
+in five Lisp files and two Lua filters:
 
 | File | What it does |
 |---|---|
 | `bagatelle--notmuch-lieer-pandoc-openrouter.el` | The main file. Loads the three parts below, finds notmuch.el and checks its version, gives the defaults, `C-c m m`, `SPC` that never archives, sending, send and archive, the composer without hard wrap, olivetti and a larger text in every notmuch buffer. |
-| `bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el` | HTML mail as Markdown, with `bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.lua`: the pandoc conversion, the styling, safe links, part buttons only for attachments. |
+| `bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.el` | HTML mail as Markdown, with `bagatelle--notmuch-lieer-pandoc-openrouter-pandoc.lua`: the pandoc conversion, the styling, safe links, part buttons only for attachments. And the other way when you send: your Markdown as an HTML part, with `bagatelle--notmuch-lieer-pandoc-openrouter-send.lua`. |
 | `bagatelle--notmuch-lieer-pandoc-openrouter-by-sender.el` | Searches grouped by sender: the ` (by sender)` saved searches and the `S` key. |
 | `bagatelle--notmuch-lieer-pandoc-openrouter-gmail-ux.el` | Gmail-like threads: `d` trashes, opening a thread marks it read and opens unread and newest, tags in a thread cover the thread, lists drop what leaves them. |
 | `bagatelle--notmuch-lieer-pandoc-openrouter-scrub.el` | The fixture extractor, for bugs in the pandoc part. Loads the first time you run one of its commands. |
@@ -347,6 +356,64 @@ With `gm/bagatelle-notmuch-lieer-directory` set:
    anything, the send stops with gmi's error and the message stays open.
 4. The tag changes (`-inbox`, `+replied`) go to notmuch. lieer pushes them
    to Gmail at the next `gmi push`.
+
+### Markdown as HTML
+
+Each message you send from the notmuch composer goes out as
+`multipart/alternative`, with two versions of your text. (Mail from other
+message.el composers, such as Gnus or `report-emacs-bug`, stays plain
+text.)
+
+- `text/plain`: your text exactly as you typed it, for plain-text
+  readers. notmuch shows this one when
+  `notmuch-multipart/alternative-discouraged` is at notmuch's own
+  default; with this package's default it shows the HTML one, as
+  Markdown again.
+- `text/html`: pandoc's HTML of it. Gmail shows this one.
+
+The text is read as GitHub-flavored Markdown, and every line break stays a
+line break. On the way:
+
+- Quoted `>` lines become a quote, with the gray bar Gmail gives its own
+  quotes. A line right after a quote is not part of it.
+- The signature is Markdown like the rest: its lines stay lines and a
+  URL is a link, but `*` or `#` at the start of a line make a list item
+  or a heading. A `--` or `-- ` line right under a line of text stops
+  the send, since Markdown would make that line a heading: leave a blank
+  line above it (message.el does when it inserts your signature). In
+  quoted text it is left alone.
+- Raw HTML you type, such as `<b>`, shows as text, as in the plain
+  version.
+- Attachments come after the two versions, in `multipart/mixed`. Text
+  after an attachment stops the send, since it would get no HTML version
+  (`C-c C-a` attaches at point): move the attachment to the end.
+- A body that starts with its own `<#multipart>`, `<#secure>` or `<#part>`
+  tag is sent as written, with no HTML. A forwarded message in the body
+  keeps its own text; only the text above it gets an HTML version.
+- Code is not colored: that would need CSS, which mail does not carry.
+- An image (`![logo](address)`) stops the send with an error. A path on
+  your disk would be read and attached by mml.el, and a remote image
+  would be fetched by the reader's mail client. Remove it, attach the
+  file with `C-c C-a`, or send as plain text with `C-c C-x h`.
+- A line indented 4 spaces is code in Markdown, also right after a quote.
+- A `>` line indented 4 spaces or more (a quote in a nested list item,
+  or indented code) with a line of text right after it stops the send:
+  Markdown would put that line inside the quote. Put a blank line after
+  it.
+
+Some mailing lists (the Linux kernel's, for one) refuse any message with
+an HTML part: send to them with `C-c C-x h`.
+
+`C-c C-x h` (`gm/bagatelle-notmuch-pandoc-plain-mode`) sends the message
+in the composer as plain text only; the mode line shows `Plain`. Set
+`gm/bagatelle-notmuch-pandoc-send-html` to `nil` to send every message
+that way.
+
+The HTML is made when you send, after "Send message?", in the copy of
+the message that message.el encodes. The composer keeps your text: a
+send you stop or that fails leaves it as you wrote it. If pandoc fails,
+the send stops with pandoc's error. `C-c C-m P` (preview) shows both
+parts as they will go out.
 
 A `mailto:` link fills To, Subject, the body and other headers; nothing is
 sent until you send. Known risk, kept on purpose: an MML tag in `?body=`,
