@@ -668,7 +668,7 @@ gmi, no local file is read, and the composer keeps the text."
         (should (string-search (format "image in a message you send is refused: ![...](%s)"
                                        secret)
                                message))
-        (should (string-search "C-c C-x h" message))
+        (should (string-search "C-c C-h" message))
         (should-not (string-search "traceback" message)))
       (should-not (gm/bagatelle-notmuch-send-test-file dir "stdin"))
       (message-goto-body)
@@ -729,6 +729,27 @@ Nothing goes to gmi, and the composer keeps the text."
         ;; stays as written.
         (should (equal (funcall body) before))))))
 
+(ert-deftest gm/bagatelle-notmuch-send-markdown-text-after-leading-attachment-is-refused ()
+  "Text after an attachment that starts the body stops the send too: with
+no text before the attachment, that text would also get no HTML version."
+  (skip-unless (executable-find "pandoc"))
+  (gm/bagatelle-notmuch-send-test-with-stub (dir "")
+    (let ((file (expand-file-name "notes.txt" dir)))
+      (write-region "attached-content\n" nil file nil 'silent)
+      (notmuch-mua-mail "bob@example.com" "Lunch")
+      (message-goto-body)
+      (mml-attach-file file "text/plain" nil "attachment")
+      (insert "And **one more thing**.\n")
+      (let ((body (lambda () (message-goto-body)
+                    (buffer-substring-no-properties (point) (point-max))))
+            before)
+        (setq before (funcall body))
+        (should (string-search
+                 "Text after an attachment would get no HTML version: \"And **one more thing**.\""
+                 (error-message-string (should-error (notmuch-mua-send-and-exit)))))
+        (should-not (gm/bagatelle-notmuch-send-test-file dir "stdin"))
+        (should (equal (funcall body) before))))))
+
 (ert-deftest gm/bagatelle-notmuch-send-markdown-dashes-under-text-are-refused ()
   "A -- line right under text (a sign-off) is an error: it would make a
 heading.  With a blank line above, or at the start, it converts."
@@ -738,6 +759,17 @@ heading.  With a blank line above, or at the start, it converts."
              "A -- line right under \"Thanks\" would make that line a heading"
              (error-message-string
               (should-error (gm/bagatelle-notmuch-pandoc-markdown-to-html text))))))
+  ;; Any run of - or = makes a heading in Markdown, not only --.
+  (dolist (case '(("-" . "-") ("---" . "---") ("----" . "----")
+                  ("=" . "=") ("===" . "===") ("  --" . "--")))
+    (should (string-search
+             (format "A %s line right under \"Thanks\" would make that line a heading"
+                     (cdr case))
+             (error-message-string
+              (should-error (gm/bagatelle-notmuch-pandoc-markdown-to-html
+                             (concat "Thanks\n" (car case) "\nBob\n")))))))
+  ;; Indented 4 spaces, it is not an underline: no heading, no error.
+  (should (gm/bagatelle-notmuch-pandoc-markdown-to-html "Thanks\n    --\nBob\n"))
   (should (equal (gm/bagatelle-notmuch-pandoc-markdown-to-html "Thanks\n\n-- \nBob\n")
                  "<p>Thanks</p>\n<p>--<br />\nBob</p>\n"))
   (should (equal (gm/bagatelle-notmuch-pandoc-markdown-to-html "--\nBob\n")
@@ -821,13 +853,13 @@ gmi, and the composer keeps the text."
                      "Hello **Bob**.\n")))))
 
 (ert-deftest gm/bagatelle-notmuch-send-plain-key-toggles-plain-mode ()
-  "C-c C-x h in the notmuch composer turns plain mode on, then off."
+  "C-c C-h in the notmuch composer turns plain mode on, then off."
   (gm/bagatelle-notmuch-send-test-with-stub (nil "")
     (notmuch-mua-mail "bob@example.com" "Lunch")
     (should-not gm/bagatelle-notmuch-pandoc-plain-mode)
-    (call-interactively (keymap-lookup nil "C-c C-x h"))
+    (call-interactively (keymap-lookup nil "C-c C-h"))
     (should gm/bagatelle-notmuch-pandoc-plain-mode)
-    (call-interactively (keymap-lookup nil "C-c C-x h"))
+    (call-interactively (keymap-lookup nil "C-c C-h"))
     (should-not gm/bagatelle-notmuch-pandoc-plain-mode)))
 
 (declare-function message-mail "message")

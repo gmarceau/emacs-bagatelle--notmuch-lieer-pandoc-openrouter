@@ -346,7 +346,7 @@ stays a line break), signature included.  The message goes out as
 multipart/alternative: your text exactly as you wrote it, as
 text/plain, and pandoc's HTML.  Gmail shows the HTML; plain-text
 readers show your text.  Attachments follow, in multipart/mixed.
-`gm/bagatelle-notmuch-pandoc-plain-mode' (C-c C-x h in the composer)
+`gm/bagatelle-notmuch-pandoc-plain-mode' (C-c C-h in the composer)
 sends one message as plain text only.  See
 `gm/bagatelle-notmuch-pandoc--add-html' for which messages get HTML."
   :type 'boolean)
@@ -398,7 +398,7 @@ stops."
       (when (and deep (not (looking-at-p "[ \t]*\\(?:>\\|$\\)")))
         (error "A quoted line (>) indented 4 spaces or more, with text right after it: \
 %S.  Put a blank line after it, unindent it, or send as plain text \
-with C-c C-x h" deep))
+with C-c C-h" deep))
       (setq deep (and (>= (current-indentation) 4)
                       (looking-at-p "[ \t]*>")
                       (string-trim (buffer-substring (point) (line-end-position)))))
@@ -413,19 +413,21 @@ with C-c C-x h" deep))
       (forward-line 1))))
 
 (defun gm/bagatelle-notmuch-pandoc--refuse-dashes-under-text ()
-  "Signal an error if a `--' line is right under a line of text.
-In Markdown that makes the line above a heading, as for a sign-off
-\"Thanks\" then \"--\" then a name.  A blank line above `--' avoids it."
+  "Signal an error if a line of only `-' or only `=' is right under text.
+In Markdown any such line (one or more, up to 3 spaces before it) makes
+the line above a heading, as for a sign-off \"Thanks\" then \"--\" then
+a name.  A blank line above it avoids it."
   (goto-char (point-min))
-  (while (re-search-forward "^ \\{0,3\\}--[ \t]*$" nil t)
-    (let ((above (save-excursion
+  (while (re-search-forward "^ \\{0,3\\}\\(-+\\|=+\\)[ \t]*$" nil t)
+    (let ((line (match-string 1))
+          (above (save-excursion
                    (and (zerop (forward-line -1))
                         (buffer-substring-no-properties
                          (line-beginning-position) (line-end-position))))))
       (when (and above (not (string-blank-p above)))
-        (error "A -- line right under %S would make that line a heading.  \
-Put a blank line above --, or send as plain text with C-c C-x h"
-               (string-trim above))))))
+        (error "A %s line right under %S would make that line a heading.  \
+Put a blank line above %s, or send as plain text with C-c C-h"
+               line (string-trim above) line)))))
 
 (defun gm/bagatelle-notmuch-pandoc-markdown-to-html (text)
   "Return the Markdown TEXT of a message as HTML, converted by pandoc.
@@ -502,20 +504,33 @@ that you stop or that fails leaves your text as it was."
     ((and `((part (type . "text/plain") (contents . ,text)) . ,rest)
           (guard (and gm/bagatelle-notmuch-pandoc--html-this-mime
                       (not (string-blank-p text)))))
-     (dolist (part rest)
-       (pcase part
-         (`(part (type . "text/plain") (contents . ,more))
-          (unless (string-blank-p more)
-            (error "Text after an attachment would get no HTML version: \
-%S.  Move the attachment to the end, or send as plain text with C-c C-x h"
-                   (truncate-string-to-width (string-trim more) 60 nil nil t))))))
+     (gm/bagatelle-notmuch-pandoc--refuse-text-in rest)
      `((multipart (type . "alternative")
                   ,(car parts)
                   (part (type . "text/html")
                         (contents . ,(gm/bagatelle-notmuch-pandoc-markdown-to-html
                                       text))))
        ,@rest))
-    (_ parts)))
+    (_
+     ;; The body starts with an attachment (or blank text): text after
+     ;; it would get no HTML version either.
+     (when gm/bagatelle-notmuch-pandoc--html-this-mime
+       (gm/bagatelle-notmuch-pandoc--refuse-text-in parts))
+     parts)))
+
+(defun gm/bagatelle-notmuch-pandoc--refuse-text-in (parts)
+  "Signal an error if PARTS has a text part that is not blank.
+PARTS are the parts after the text that starts the body (or all of
+them, when the body starts with an attachment); text there would get no
+HTML version.  Only the plain text that you typed matches: a <#part>
+tag of your own carries more fields."
+  (dolist (part parts)
+    (pcase part
+      (`(part (type . "text/plain") (contents . ,more))
+       (unless (string-blank-p more)
+         (error "Text after an attachment would get no HTML version: \
+%S.  Move the attachment to the end, or send as plain text with C-c C-h"
+                (truncate-string-to-width (string-trim more) 60 nil nil t)))))))
 
 (defvar notmuch-message-mode-map)
 
@@ -526,7 +541,7 @@ that you stop or that fails leaves your text as it was."
 (advice-add 'mml-parse :filter-return #'gm/bagatelle-notmuch-pandoc--add-html)
 
 (with-eval-after-load 'notmuch-mua
-  (keymap-set notmuch-message-mode-map "C-c C-x h"
+  (keymap-set notmuch-message-mode-map "C-c C-h"
               #'gm/bagatelle-notmuch-pandoc-plain-mode))
 
 (provide 'bagatelle--notmuch-lieer-pandoc-openrouter-pandoc)

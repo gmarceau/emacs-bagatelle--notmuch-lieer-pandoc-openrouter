@@ -16,7 +16,7 @@
 function Image(el)
   error("an image in a message you send is refused: ![...](" .. el.src
         .. ").  Remove it, attach the file with C-c C-a, or send as plain"
-        .. " text with C-c C-x h.", 0)
+        .. " text with C-c C-h.", 0)
 end
 
 local function strip(s)

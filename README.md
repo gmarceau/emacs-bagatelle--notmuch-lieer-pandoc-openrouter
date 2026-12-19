@@ -63,7 +63,7 @@ How the tools work together, with Gmail on the other end.
   Markdown, and pandoc makes an HTML version of it. The message goes out
   with both: your text exactly as typed, for notmuch and plain-text
   readers, and the HTML, which Gmail shows. `**bold**`, lists and links
-  show in Gmail as such; quoted `>` lines show as a quote. `C-c C-x h`
+  show in Gmail as such; quoted `>` lines show as a quote. `C-c C-h`
   sends one message as plain text only. See "Sending mail" below.
 - **Threads: Gmail's conversations.** A list drops a thread as soon as
   you archive, trash or spam it, with no refresh. `d` moves a thread to
@@ -176,7 +176,7 @@ loads (in your Customize file, or with use-package `:init`).
 | link in a thread | `RET`, `mouse-2` | `gm/bagatelle-notmuch-pandoc-follow-link` |
 | composer | `C-c C-c` | `gm/bagatelle-notmuch-send-and-archive` |
 | composer | `C-c C-S-c` | `notmuch-mua-send-and-exit` (send only; GUI Emacs only) |
-| composer | `C-c C-x h` | `gm/bagatelle-notmuch-pandoc-plain-mode` (this message without HTML) |
+| composer | `C-c C-h` | `gm/bagatelle-notmuch-pandoc-plain-mode` (this message without HTML) |
 | notmuch-show buffer | – | `M-x gm/bagatelle-notmuch-scrub-message` |
 | anywhere | – | `M-x gm/bagatelle-notmuch-scrub-file`, `M-x gm/bagatelle-notmuch-scrub-render-file` |
 
@@ -378,7 +378,8 @@ line break. On the way:
   quotes. A line right after a quote is not part of it.
 - The signature is Markdown like the rest: its lines stay lines and a
   URL is a link, but `*` or `#` at the start of a line make a list item
-  or a heading. A `--` or `-- ` line right under a line of text stops
+  or a heading. A line of only `-` or only `=` (such as `--`, `----` or
+  `===`) right under a line of text stops
   the send, since Markdown would make that line a heading: leave a blank
   line above it (message.el does when it inserts your signature). In
   quoted text it is left alone.
@@ -394,7 +395,7 @@ line break. On the way:
 - An image (`![logo](address)`) stops the send with an error. A path on
   your disk would be read and attached by mml.el, and a remote image
   would be fetched by the reader's mail client. Remove it, attach the
-  file with `C-c C-a`, or send as plain text with `C-c C-x h`.
+  file with `C-c C-a`, or send as plain text with `C-c C-h`.
 - A line indented 4 spaces is code in Markdown, also right after a quote.
 - A `>` line indented 4 spaces or more (a quote in a nested list item,
   or indented code) with a line of text right after it stops the send:
@@ -402,9 +403,9 @@ line break. On the way:
   it.
 
 Some mailing lists (the Linux kernel's, for one) refuse any message with
-an HTML part: send to them with `C-c C-x h`.
+an HTML part: send to them with `C-c C-h`.
 
-`C-c C-x h` (`gm/bagatelle-notmuch-pandoc-plain-mode`) sends the message
+`C-c C-h` (`gm/bagatelle-notmuch-pandoc-plain-mode`) sends the message
 in the composer as plain text only; the mode line shows `Plain`. Set
 `gm/bagatelle-notmuch-pandoc-send-html` to `nil` to send every message
 that way.
